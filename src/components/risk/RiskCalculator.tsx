@@ -5,6 +5,7 @@ import {
   History,
   Info,
   Loader2,
+  Printer,
   RotateCcw,
   ShieldAlert,
 } from "lucide-react"
@@ -23,7 +24,9 @@ import { StatusBadge } from "@/components/eir/StatusBadge"
 import { Input } from "@/components/ui/input"
 import AnalysisList from "@/components/records/AnalysisList"
 import SaveAnalysis from "@/components/records/SaveAnalysis"
+import { useEir } from "@/context/EirContext"
 import { errorMessage } from "@/lib/api"
+import { exportRiskReport } from "@/lib/reportExport"
 import { listAnalyses, type Analysis } from "@/lib/recordsApi"
 import {
   fetchRiskModel,
@@ -191,6 +194,7 @@ export default function RiskCalculator({
   useFor?: ReactNode[]
   limits?: ReactNode[]
 }) {
+  const { profile } = useEir()
   const [card, setCard] = useState<RiskCard | null>(null)
   const [inputs, setInputs] = useState<RiskInputs>({})
   const [result, setResult] = useState<RiskResult | null>(null)
@@ -336,10 +340,27 @@ export default function RiskCalculator({
                   <Contributions result={result} />
                 </div>
 
-                <SaveAnalysis
-                  resultKey={JSON.stringify(inputs)}
-                  build={async () => ({ kind: "risk", model: modelId, inputs })}
-                />
+                <div className="space-y-2.5">
+                  <SaveAnalysis
+                    resultKey={JSON.stringify(inputs)}
+                    build={async () => ({ kind: "risk", model: modelId, inputs })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportRiskReport({
+                        card,
+                        inputs,
+                        result,
+                        clinicianName: profile.name,
+                      })
+                    }
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-secondary dark:bg-[#141A3B]"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-primary" />
+                    Print / Save Risk Report (PDF)
+                  </button>
+                </div>
               </>
             )}
           </div>

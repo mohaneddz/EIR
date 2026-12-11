@@ -9,6 +9,7 @@ import {
   FileText,
   Pencil,
   Plus,
+  Printer,
   Search,
   Sparkles,
   Trash2,
@@ -25,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import AnalysisList from "@/components/records/AnalysisList"
 import PatientForm from "@/components/records/PatientForm"
 import { errorMessage } from "@/lib/api"
+import { exportPatientSummaryReport } from "@/lib/reportExport"
 import { riskRoutes } from "@/lib/riskApi"
 import { toolRoutes } from "@/lib/visionApi"
 import {
@@ -73,7 +75,7 @@ function PatientDetailPanel({
   onChanged: (p: Patient) => void
   onDeleted: () => void
 }) {
-  const { refreshAlerts } = useEir()
+  const { profile, refreshAlerts } = useEir()
   const [analyses, setAnalyses] = useState<Analysis[] | null>(null)
   const [tab, setTab] = useState<"summary" | "timeline" | "tools">("summary")
   const [editing, setEditing] = useState(false)
@@ -157,6 +159,20 @@ function PatientDetailPanel({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              exportPatientSummaryReport({
+                patient,
+                analyses: analyses ?? [],
+                clinicianName: profile.name,
+              })
+            }
+            title="Print or save patient summary as PDF"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-secondary dark:bg-[#141A3B]"
+          >
+            <Printer className="h-3.5 w-3.5 text-primary" /> Summary PDF
+          </button>
           <Link
             to={`/assistant?patient=${patient.id}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4D9FB] bg-[#F2F4FF] px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-[#E7EBFF] dark:border-[#343E7D] dark:bg-[#1B224C]"

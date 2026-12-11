@@ -8,6 +8,7 @@ import {
   ImageUp,
   Info,
   Loader2,
+  Printer,
   RotateCcw,
   ShieldAlert,
   Sparkles,
@@ -19,7 +20,9 @@ import { StatusBadge } from "@/components/eir/StatusBadge"
 import ConfusionMatrix from "@/components/vision/ConfusionMatrix"
 import AnalysisList from "@/components/records/AnalysisList"
 import SaveAnalysis from "@/components/records/SaveAnalysis"
+import { useEir } from "@/context/EirContext"
 import { errorMessage } from "@/lib/api"
+import { exportImagingReport } from "@/lib/reportExport"
 import { listAnalyses, makeThumbnail, type Analysis } from "@/lib/recordsApi"
 import {
   fetchModel,
@@ -42,6 +45,7 @@ type Props = {
 }
 
 export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] }: Props) {
+  const { profile } = useEir()
   const [card, setCard] = useState<ModelCard | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -464,17 +468,35 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                   </span>
                 </p>
 
-                {/* Save to Patient Record */}
+                {/* Save to Patient Record + Printable Clinical Summary */}
                 {selection && (
-                  <SaveAnalysis
-                    resultKey={selection.imageUrl}
-                    build={async () => ({
-                      kind: "vision",
-                      model: modelId,
-                      result: prediction,
-                      thumbnail: await makeThumbnail(selection.imageUrl),
-                    })}
-                  />
+                  <div className="space-y-2.5">
+                    <SaveAnalysis
+                      resultKey={selection.imageUrl}
+                      build={async () => ({
+                        kind: "vision",
+                        model: modelId,
+                        result: prediction,
+                        thumbnail: await makeThumbnail(selection.imageUrl),
+                      })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportImagingReport({
+                          card,
+                          prediction,
+                          imageUrl: selection.imageUrl,
+                          imageName: selection.name,
+                          clinicianName: profile.name,
+                        })
+                      }
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-secondary dark:bg-[#141A3B]"
+                    >
+                      <Printer className="h-3.5 w-3.5 text-primary" />
+                      Print / Save Clinical Report (PDF)
+                    </button>
+                  </div>
                 )}
               </>
             )}
