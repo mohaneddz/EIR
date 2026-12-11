@@ -1,4 +1,4 @@
-![GAIA cover](screenshots/cover.avif)
+![EIR cover](screenshots/cover.avif)
 
 <h1 style="font-family: Manrope, Inter, Arial, sans-serif; font-size: 36px; color: #4349DF; display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #7C5CFF; padding-bottom: 10px;">
   <img src="public/assets/eir/eir-app-icon.png" alt="EIR Icon" style="height: 54px; width: 54px; object-fit: contain; border-radius: 12px;">
@@ -62,7 +62,7 @@ src-tauri/              Tauri v2 desktop shell, custom frameless window controls
 
 - **Theme:** Light mode primary (`Ivory #F6F8FF`, `Lilac #C7C9FF`, frosted translucent surfaces) with dark deep-indigo (`Abyss #0B0F24`, `Indigo #2B31A8`, `Violet #7C5CFF`, `Azure #4DA8FF`) reserved for illustrated hero banners and feature portals; optional Dark & System themes in Settings.
 - **Typography:** `Manrope` for display headings, metrics, and brand wordmark + `Inter` for clinical UI copy and tables.
-- **Bespoke Assets (`public/assets/eir/`):** 14 optimized WebP illustrations (`hero-anatomy-heart`, `hero-signals`, `hero-imaging`, `hero-models`, `hero-settings`, `card-ecg`, `card-eeg`, `card-lungs`, `card-assistant-wave`, `modality-mri`, `modality-xray`, `modality-ultrasound`, `modality-blood`, `modality-skin`), vector `eir-logo.svg`, and full Tauri desktop icon bundle in `src-tauri/icons/`.
+- **Bespoke Assets (`public/assets/eir/`):** 16 optimized WebP illustrations (`hero-anatomy-heart`, `hero-patients`, `hero-history`, `hero-signals`, `hero-imaging`, `hero-models`, `hero-settings`, `card-ecg`, `card-eeg`, `card-lungs`, `card-assistant-wave`, `modality-mri`, `modality-xray`, `modality-ultrasound`, `modality-blood`, `modality-skin`), vector `eir-logo.svg`, and full Tauri desktop icon bundle in `src-tauri/icons/`.
 
 ---
 
@@ -94,7 +94,7 @@ Both models run directly from exported JSON coefficients without scikit-learn an
 ### Signals, Records, and EIR Assistant
 
 - **Signal Analysis (`/signals`):** Streams 9-lead synthetic ECG and 12-channel synthetic EEG windows from `/api/ecg` & `/api/eeg` with interactive generator parameters (`hr`, `hrv`, `duration`), measured R-peak vitals (`heartRate`, `rrMeanMs`, `rrStdMs`, `beatCount`), Hann-windowed FFT spectral band powers (Delta-Gamma), session snapshots, and an in-browser CSV/TXT waveform inspector, clearly badged as synthetic rather than clinical diagnosis.
-- **Patients & History (`/patients`, `/history`):** Stored locally in SQLite (`server/data/eir.sqlite3` or existing `gaia.sqlite3`; override with `EIR_DB` / `GAIA_DB`). Server-side summary derivation and attention flagging.
+- **Patients, History & Reports (`/patients`, `/history`):** Stored locally in SQLite (`server/data/eir.sqlite3` or existing `gaia.sqlite3`; override with `EIR_DB` / `GAIA_DB`). Server-side summary derivation and attention flagging, plus printable PDF clinical reports from Medical Imaging, Risk Prediction, and Patient records.
 - **EIR Assistant (`/assistant`):** Server-side Groq chat proxy (`POST /api/chat`) supporting optional linked patient demographics, notes, and saved analysis results as context.
 
 ---
