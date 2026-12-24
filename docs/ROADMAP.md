@@ -1,22 +1,25 @@
-# EIR Roadmap (formerly GAIA)
+# EIR Roadmap
 
-EIR evolved from a 6-hour hackathon prototype ("GAIA / AI4HEALTH") into a cohesive, model-backed medical AI desktop workspace. Every primary view is backed by real local ONNX inference, logistic risk scoring, synthetic signal math, SQLite persistence, or the server-side Groq assistant.
+EIR started as a six-hour hackathon prototype. Every page now runs on real local inference, risk scoring, signal math, SQLite or the Groq assistant.
 
-## Core Principles
+## Principles
 
-- **Unified clinical workspaces.** Five imaging classifiers share one illustrated Medical Imaging hub (`Imaging.tsx` + `ClassifierWorkbench.tsx`); ECG & EEG share one Signal Analysis studio (`Signals.tsx`); Heart & Stroke share one Risk Prediction workspace (`Risk.tsx` + `RiskCalculator.tsx`).
-- **Honest evaluation & scientific restraint.** Held-out test metrics, confusion matrices, calibration plots, and per-class weak spots are surfaced explicitly and distinguished from single-case prediction probabilities. Synthetic signals and planned integrations are clearly badged.
-- **Local-first privacy.** Vision ONNX models, logistic risk calculators, and patient SQLite records run completely on-device.
+- **One tool per job.** The five imaging models share a workbench, both risk models share a calculator, and ECG and EEG share a studio.
+- **Honest results.** Test metrics, confusion matrices and weak classes are shown next to the tool, and simulated signals say so.
+- **Local first.** Models and patient records stay on the computer. Only assistant messages leave it.
 
-## Completed Milestones
+## Done
 
-1. **Vision models (done):** Five MobileNetV3-Small ONNX classifiers with exact CAM attention attribution (`brain`, `pneumonia`, `breast`, `blood`, `skin`).
-2. **Risk models (done):** Heart disease & stroke L2-regularized logistic regression calculators with exact log-odds factor decomposition and test-set calibration curves.
-3. **Patients & history (done):** Local SQLite store for patient demographics, clinical notes, and server-verified saved analyses with flagging and JSON backup export.
-4. **EIR Rebrand & Complete Redesign (done):** Full transition from GAIA to **EIR (Intelligence for Life)** with custom vector emblem, Tauri desktop icons, 14 bespoke WebP anatomical/specialty illustrations, Manrope + Inter typography, Ivory-Indigo-Violet design system (Light + optional Dark mode), `Ctrl+K` Command Palette, contextual EIR Assistant, categorized Settings, and removal of legacy static hackathon stubs.
+1. **Imaging models:** five MobileNetV3-Small ONNX classifiers with class activation heatmaps.
+2. **Risk models:** heart disease and stroke logistic regression with per-input explanations and calibration.
+3. **Patients and history:** SQLite records, notes, saved results, flagging and JSON export.
+4. **EIR identity:** new name, logo, illustrations, light and dark themes, and `Ctrl+K` search.
+5. **Reports:** printable summaries for scans, risk scores and patients.
+6. **One-click desktop app:** the app starts and stops its own server, and the Windows installer needs no Python.
+7. **Palette and layout pass:** one hero per page, a full-resolution signal monitor, and status colors kept to violet, azure and orchid.
 
-## Next Milestones
+## Next
 
-5. **Tauri Python sidecar packaging:** Bundle or launch `server/app.py` automatically from Tauri for one-click standalone desktop distribution.
-6. **Clinical report generation:** Export structured PDF summaries from saved patient imaging & risk analyses (with optional EIR Assistant drafting).
-7. **Real physiological file parsers:** Add EDF/WFDB importers for real clinical EEG/ECG recordings alongside the existing CSV/TXT inspector.
+8. **Recorded signals:** EDF and WFDB import for real ECG and EEG files.
+9. **Clinical connections:** FHIR patient import and DICOM image import.
+10. **Drafted reports:** optional assistant-written text inside a printable report.
