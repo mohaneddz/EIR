@@ -418,7 +418,7 @@ export default function Chat() {
           </div>
 
           {/* Composer */}
-          <div className="border-t border-border/80 bg-white/75 p-3.5 backdrop-blur-sm sm:px-5">
+          <div className="border-t border-border/80 bg-surface p-3.5 backdrop-blur-sm sm:px-5">
             {contextStrings.length > 0 && (
               <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] text-primary">
                 <Sparkles className="h-3 w-3" />

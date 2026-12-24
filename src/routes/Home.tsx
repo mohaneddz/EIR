@@ -193,7 +193,7 @@ export default function Home() {
                     "linear-gradient(180deg, rgba(11,15,36,0.12) 0%, rgba(16,22,58,0.58) 54%, rgba(11,15,36,0.92) 100%)",
                 }}
               />
-              <span className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-tint-ink shadow-xs transition-transform duration-200 group-hover:translate-x-0.5">
+              <span className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#2B31A8] shadow-xs transition-transform duration-200 group-hover:translate-x-0.5">
                 <ArrowRight className="h-3.5 w-3.5" />
               </span>
               <div className="relative z-10 min-w-0 space-y-1">
@@ -320,7 +320,7 @@ export default function Home() {
           <div className="mb-3 flex items-start justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-foreground">Activity</h3>
-              <p className="text-xs text-muted-foreground">Results saved in the last 14 days</p>
+              <p className="text-xs text-muted-foreground">Saved in the last 14 days</p>
             </div>
             <div className="flex items-center gap-3 pt-1 text-[11px] font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-calm" />Routine</span>

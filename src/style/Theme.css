@@ -141,7 +141,7 @@
   --card-foreground: #F1F4FF;
   --popover: #141A38;
   --popover-foreground: #F1F4FF;
-  --primary: #7C5CFF;
+  --primary: #9A82FF;
   --primary-foreground: #FFFFFF;
   --secondary: #1B2247;
   --secondary-foreground: #D7DCFF;
@@ -198,6 +198,12 @@
   --ring: #A06BFF;
   --brand-from: #6A2BD9;
   --brand-to: #A06BFF;
+}
+.dark[data-accent="azure"] {
+  --primary: #6DB4FF;
+}
+.dark[data-accent="violet"] {
+  --primary: #B794FF;
 }
 
 @custom-variant dark (&:is(.dark *));

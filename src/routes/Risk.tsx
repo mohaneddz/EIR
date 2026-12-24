@@ -102,7 +102,7 @@ export default function Risk({ initialModel }: { initialModel?: RiskKey }) {
               onClick={() => switchModel(wf.id)}
               className={`group flex items-center gap-4 rounded-2xl border p-3.5 text-left transition-all ${
                 isActive
-                  ? "border-primary bg-white shadow-[0_14px_30px_-14px_rgba(74,76,224,0.38)] ring-2 ring-brand-to/25"
+                  ? "border-primary bg-field shadow-[0_14px_30px_-14px_rgba(74,76,224,0.38)] ring-2 ring-brand-to/25"
                   : "border-border/80 bg-surface hover:-translate-y-0.5 hover:border-tint-line"
               }`}
             >
