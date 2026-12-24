@@ -1,6 +1,7 @@
 flask>=3.0
 numpy>=2.0
-onnxruntime>=1.18
+# 1.22 and later spend about 8 seconds probing hardware on import on some Windows machines.
+onnxruntime>=1.18,<1.22
 pillow>=10.0
 python-dotenv>=1.0
 pytest>=8.0

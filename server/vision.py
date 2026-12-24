@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
 from PIL import Image
 
 MODELS_DIR = Path(__file__).resolve().parent / "models"
@@ -49,7 +48,9 @@ class VisionModel:
     @property
     def session(self):
         if self._session is None:
-            self._session = ort.InferenceSession(str(MODELS_DIR / f"{self.id}.onnx"), providers=["CPUExecutionProvider"])
+            # Loaded on the first scan so the rest of the app never waits for it.
+            import onnxruntime
+            self._session = onnxruntime.InferenceSession(str(MODELS_DIR / f"{self.id}.onnx"), providers=["CPUExecutionProvider"])
         return self._session
 
     def predict(self, image: Image.Image):

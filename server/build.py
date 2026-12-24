@@ -27,6 +27,8 @@ if __name__ == "__main__":
         "--exclude-module=torch",
         "--exclude-module=sklearn",
         "--exclude-module=pytest",
+        "--exclude-module=setuptools",
+        "--hidden-import=onnxruntime",
     ])
     shutil.rmtree(OUTPUT / "server", ignore_errors=True)
     OUTPUT.mkdir(parents=True, exist_ok=True)
