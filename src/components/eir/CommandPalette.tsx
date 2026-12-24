@@ -40,7 +40,7 @@ const QUICK_ACTIONS: QuickAction[] = [
   { label: "Blood Cell Classifier", subtitle: "8 peripheral smear cell types", to: "/imaging?modality=blood", category: "Imaging", icon: ScanSearch, keywords: "pathology hematology smear cells" },
   { label: "Skin Lesion Analysis", subtitle: "7 dermatoscopic lesion classes", to: "/imaging?modality=skin", category: "Imaging", icon: ScanSearch, keywords: "dermatology melanoma skin ham10000" },
   { label: "ECG & EEG Signal Analysis", subtitle: "Synchronized waveform viewer & vitals", to: "/signals", category: "Risk & Signals", icon: Activity, keywords: "ecg eeg waveform heart brain rhythm" },
-  { label: "Heart Disease Risk", subtitle: "Coronary artery disease probability", to: "/risk?model=heart", category: "Risk & Signals", icon: ShieldCheck, keywords: "cardiology risk heart ascid cad" },
+  { label: "Heart Disease Risk", subtitle: "Coronary artery disease probability", to: "/risk?model=heart", category: "Risk & Signals", icon: ShieldCheck, keywords: "cardiology risk heart cad" },
   { label: "Stroke Risk", subtitle: "Comorbidity & lifestyle risk score", to: "/risk?model=stroke", category: "Risk & Signals", icon: ShieldCheck, keywords: "neurology stroke risk score" },
 ]
 
@@ -48,7 +48,9 @@ export function CommandPalette() {
   const { commandOpen, setCommandOpen } = useEir()
   const navigate = useNavigate()
   const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState("")
+  const [cursor, setCursor] = useState(0)
   const [patients, setPatients] = useState<Patient[]>([])
 
   useEffect(() => {
@@ -89,6 +91,20 @@ export function CommandPalette() {
     )
   }, [query])
 
+  const askRoute = `/assistant?prompt=${encodeURIComponent(query.trim())}`
+  const canAsk = query.trim().length > 1
+  const targets = [
+    ...patients.map((p) => `/patients?selected=${p.id}`),
+    ...filteredActions.map((action) => action.to),
+    ...(canAsk ? [askRoute] : []),
+  ]
+
+  useEffect(() => setCursor(0), [query, patients])
+
+  useEffect(() => {
+    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" })
+  }, [cursor])
+
   if (!commandOpen) return null
 
   const go = (to: string) => {
@@ -102,7 +118,7 @@ export function CommandPalette() {
       onClick={() => setCommandOpen(false)}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#D4D9FB] bg-white shadow-[0_24px_60px_-15px_rgba(11,15,36,0.38)] dark:border-[#2B356B] dark:bg-[#111632]"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-tint-line bg-popover shadow-[0_24px_60px_-15px_rgba(11,15,36,0.38)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
@@ -112,13 +128,12 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && query.trim()) {
-                if (filteredActions.length > 0) {
-                  go(filteredActions[0].to)
-                } else {
-                  go(`/assistant?prompt=${encodeURIComponent(query.trim())}`)
-                }
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault()
+                const step = e.key === "ArrowDown" ? 1 : -1
+                setCursor((current) => (current + step + targets.length) % targets.length)
               }
+              if (e.key === "Enter" && targets[cursor]) go(targets[cursor])
             }}
             placeholder="Search patients, tools, models, or ask EIR..."
             className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
@@ -133,41 +148,24 @@ export function CommandPalette() {
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto p-2.5 space-y-3">
-          {query.trim().length > 1 && (
-            <button
-              type="button"
-              onClick={() => go(`/assistant?prompt=${encodeURIComponent(query.trim())}`)}
-              className="flex w-full items-center justify-between rounded-xl border border-[#D8DCFF] bg-[#F2F4FF] px-3.5 py-2.5 text-left transition hover:bg-[#E8ECFF] dark:border-[#343E7D] dark:bg-[#1B224C]"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg eir-gradient-btn">
-                  <Sparkles className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Ask EIR Assistant</p>
-                  <p className="text-xs text-muted-foreground line-clamp-1">“{query.trim()}”</p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-primary" />
-            </button>
-          )}
-
+        <div ref={listRef} className="max-h-[60vh] overflow-y-auto p-2.5 space-y-3">
           {patients.length > 0 && (
             <div>
-              <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="px-2.5 pb-1.5 text-xs font-semibold text-muted-foreground">
                 Patients
               </p>
               <div className="space-y-0.5">
-                {patients.map((p) => (
+                {patients.map((p, index) => (
                   <button
                     key={p.id}
                     type="button"
+                    data-active={cursor === index}
+                    onMouseMove={() => setCursor(index)}
                     onClick={() => go(`/patients?selected=${p.id}`)}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:bg-secondary"
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left data-[active=true]:bg-tint"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EEF0FF] text-primary dark:bg-[#232A61]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint text-primary">
                         <UserRound className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
@@ -185,23 +183,25 @@ export function CommandPalette() {
           )}
 
           <div>
-            <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Workspaces & AI Tools
+            <p className="px-2.5 pb-1.5 text-xs font-semibold text-muted-foreground">
+              Pages and tools
             </p>
             {filteredActions.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-                No matching workspace. Press Enter to ask EIR Assistant.
+                No matching tool.
               </p>
             ) : (
               <div className="space-y-0.5">
-                {filteredActions.map((item) => {
+                {filteredActions.map((item, index) => {
                   const Icon = item.icon
                   return (
                     <button
                       key={item.to}
                       type="button"
+                      data-active={cursor === patients.length + index}
+                      onMouseMove={() => setCursor(patients.length + index)}
                       onClick={() => go(item.to)}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:bg-secondary"
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left data-[active=true]:bg-tint"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
@@ -221,11 +221,31 @@ export function CommandPalette() {
               </div>
             )}
           </div>
+          {canAsk && (
+            <button
+              type="button"
+              data-active={cursor === targets.length - 1}
+              onMouseMove={() => setCursor(targets.length - 1)}
+              onClick={() => go(askRoute)}
+              className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left data-[active=true]:bg-tint"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg eir-gradient-btn">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Ask the assistant</p>
+                  <p className="text-xs text-muted-foreground line-clamp-1">“{query.trim()}”</p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 text-primary" />
+            </button>
+          )}
         </div>
 
         <div className="flex items-center justify-between border-t border-border bg-muted/40 px-4 py-2 text-[11px] text-muted-foreground">
-          <span>Navigate directly to any patient, model, or clinical module</span>
-          <span className="font-mono">ESC to close</span>
+          <span>Arrow keys to move, Enter to open</span>
+          <span className="font-mono">Esc closes</span>
         </div>
       </div>
     </div>
