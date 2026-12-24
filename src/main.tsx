@@ -1,3 +1,5 @@
+import "@fontsource-variable/inter"
+import "@fontsource-variable/manrope"
 import "@/style/Theme.css"
 import "@/style/App.css"
 import "@/style/Titlebar.css"
