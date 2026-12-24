@@ -6,7 +6,8 @@ from flask import Flask, jsonify, request, send_file
 from PIL import Image, UnidentifiedImageError
 
 # The packaged app keeps its settings and database in EIR_HOME, outside the install folder.
-load_dotenv(Path(os.environ["EIR_HOME"]) / ".env" if os.environ.get("EIR_HOME") else Path(__file__).with_name(".env"))
+ENV_FILE = Path(os.environ["EIR_HOME"]) / ".env" if os.environ.get("EIR_HOME") else Path(__file__).with_name(".env")
+load_dotenv(ENV_FILE)
 
 import risk
 from chat import ChatUnavailable, chat_enabled, complete
@@ -101,7 +102,7 @@ def rows(times, names, values):
 
 @app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "chat": chat_enabled()})
+    return jsonify({"status": "ok", "chat": chat_enabled(), "settingsFile": str(ENV_FILE)})
 
 
 @app.get("/api/ecg")

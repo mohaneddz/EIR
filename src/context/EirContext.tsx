@@ -24,6 +24,7 @@ export type AppearancePrefs = {
 export type ServerStatus = {
   online: boolean | null
   chatEnabled: boolean
+  settingsFile: string
   checkedAt: number | null
   everOnline: boolean
 }
@@ -83,7 +84,7 @@ const EirContext = createContext<EirContextValue | null>(null)
 export function EirProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ClinicianProfile>(() => loadStored(PROFILE_KEY, DEFAULT_PROFILE))
   const [prefs, setPrefs] = useState<AppearancePrefs>(() => loadStored(PREFS_KEY, DEFAULT_PREFS))
-  const [server, setServer] = useState<ServerStatus>({ online: null, chatEnabled: false, checkedAt: null, everOnline: false })
+  const [server, setServer] = useState<ServerStatus>({ online: null, chatEnabled: false, settingsFile: "server/.env", checkedAt: null, everOnline: false })
   const [flaggedAlerts, setFlaggedAlerts] = useState<Analysis[]>([])
   const [commandOpen, setCommandOpen] = useState(false)
   const [isDark, setIsDark] = useState(false)
@@ -152,7 +153,7 @@ export function EirProvider({ children }: { children: ReactNode }) {
   const refreshServer = useCallback(async () => {
     try {
       const health = await fetchHealth()
-      setServer({ online: health.status === "ok", chatEnabled: Boolean(health.chat), checkedAt: Date.now(), everOnline: true })
+      setServer({ online: health.status === "ok", chatEnabled: Boolean(health.chat), settingsFile: health.settingsFile, checkedAt: Date.now(), everOnline: true })
       refreshAlerts()
       return true
     } catch {

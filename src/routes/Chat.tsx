@@ -18,6 +18,7 @@ import {
 import { EirLogo } from "@/components/eir/EirLogo"
 import { Notice } from "@/components/eir/Notice"
 import { StatusBadge } from "@/components/eir/StatusBadge"
+import { useEir } from "@/context/EirContext"
 import { getCookie } from "@/lib/cookies"
 import { ageOf, formatDate, listAnalyses, listPatients, type Analysis, type Patient } from "@/lib/recordsApi"
 import { fetchHealth, sendChat } from "@/lib/signalApi"
@@ -89,6 +90,7 @@ function loadSavedMessages(): Message[] {
 }
 
 export default function Chat() {
+  const { server } = useEir()
   const [searchParams] = useSearchParams()
   const [messages, setMessages] = useState<Message[]>(loadSavedMessages)
   const [input, setInput] = useState("")
@@ -236,7 +238,7 @@ export default function Chat() {
       {(chatStatus === "noKey" || chatStatus === "offline") && (
         <Notice tone="attention">
           {chatStatus === "noKey"
-            ? "The assistant needs a Groq API key. Add GROQ_API_KEY to server/.env and restart the server."
+            ? `The assistant needs a Groq API key. Add a line GROQ_API_KEY=your-key to ${server.settingsFile}, then restart EIR.`
             : "The EIR server is not reachable, so the assistant is offline."}
         </Notice>
       )}
@@ -442,7 +444,7 @@ export default function Chat() {
                 placeholder={
                   chatStatus === "ready"
                     ? "Ask a clinical question, interpret a result, or request guidance..."
-                    : "Configure GROQ_API_KEY in server/.env to chat with EIR..."
+                    : "Add a Groq key to chat with EIR..."
                 }
                 className="flex-1 rounded-xl border border-input bg-surface px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
               />

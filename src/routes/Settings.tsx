@@ -449,8 +449,9 @@ export default function Settings() {
               <div className="rounded-xl border border-border bg-muted/35 p-3.5">
                 <p className="text-[11px] font-medium text-muted-foreground">EIR Assistant LLM (Groq)</p>
                 <p className="mt-1 font-display text-sm font-bold text-foreground">
-                  {server.chatEnabled ? "Configured via server/.env" : "Disabled (GROQ_API_KEY unset)"}
+                  {server.chatEnabled ? "Key found" : "No Groq key yet"}
                 </p>
+                <p className="mt-1 break-all text-[11px] text-muted-foreground">{server.settingsFile}</p>
               </div>
             </div>
           </div>
