@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
 import {
-  AlertTriangle,
   CheckCircle2,
   History,
   Info,
@@ -20,13 +19,17 @@ import {
   YAxis,
 } from "recharts"
 
+import { Notice } from "@/components/eir/Notice"
+import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import { Input } from "@/components/ui/input"
 import AnalysisList from "@/components/records/AnalysisList"
 import SaveAnalysis from "@/components/records/SaveAnalysis"
 import { useEir } from "@/context/EirContext"
+import { useWorkspaceUi } from "@/context/WorkspaceUiContext"
 import { errorMessage } from "@/lib/api"
-import { exportRiskReport } from "@/lib/reportExport"
+import { chartTooltip } from "@/lib/chartTooltip"
+import { buildRiskReport } from "@/lib/reportExport"
 import { listAnalyses, type Analysis } from "@/lib/recordsApi"
 import {
   fetchRiskModel,
@@ -46,7 +49,7 @@ function RiskArcGauge({ probability, aboveThreshold }: { probability: number; ab
   const radius = 64
   const circumference = Math.PI * radius
   const dashOffset = circumference * (1 - clamped)
-  const strokeColor = aboveThreshold ? "#E11D48" : clamped > 0.35 ? "#7C5CFF" : "#4349DF"
+  const strokeColor = aboveThreshold ? "#B23BE0" : "#7C5CFF"
 
   return (
     <div className="relative flex flex-col items-center justify-center">
@@ -113,7 +116,7 @@ function FeatureField({
             step={feature.step}
             value={value}
             onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))}
-            className="h-9 rounded-xl bg-white/90 text-sm tabular-nums dark:bg-[#0D132B]"
+            className="h-9 rounded-xl bg-field text-sm tabular-nums"
           />
           <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
             {feature.min}–{feature.max}
@@ -135,7 +138,7 @@ function FeatureField({
             className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
               value === option.value
                 ? "eir-nav-active border-transparent"
-                : "border-border bg-white text-foreground hover:border-primary/50 dark:bg-[#0D132B]"
+                : "border-border bg-field text-foreground hover:border-primary/50"
             }`}
           >
             {option.label}
@@ -164,15 +167,15 @@ function Contributions({ result }: { result: RiskResult }) {
               <div
                 className={`absolute inset-y-0.5 rounded-full transition-all duration-200 ${
                   raises
-                    ? "bg-gradient-to-r from-[#7C5CFF] to-[#E11D48]"
-                    : "bg-gradient-to-l from-[#4DA8FF] to-[#10B981]"
+                    ? "bg-gradient-to-r from-brand-to to-critical"
+                    : "bg-gradient-to-l from-calm to-calm-ink"
                 }`}
                 style={raises ? { left: "50%", width: `${Math.max(2, width)}%` } : { right: "50%", width: `${Math.max(2, width)}%` }}
               />
             </div>
             <span
               className={`text-right font-mono text-[11px] font-semibold tabular-nums ${
-                raises ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                raises ? "text-critical-ink" : "text-calm-ink"
               }`}
             >
               {raises ? "+" : ""}
@@ -195,6 +198,7 @@ export default function RiskCalculator({
   limits?: ReactNode[]
 }) {
   const { profile } = useEir()
+  const { openReport } = useWorkspaceUi()
   const [card, setCard] = useState<RiskCard | null>(null)
   const [inputs, setInputs] = useState<RiskInputs>({})
   const [result, setResult] = useState<RiskResult | null>(null)
@@ -244,7 +248,7 @@ export default function RiskCalculator({
           error
         ) : (
           <>
-            <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading {modelId} risk model...
+            <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading the risk model...
           </>
         )}
       </div>
@@ -261,13 +265,13 @@ export default function RiskCalculator({
         <div className="eir-card p-5 sm:p-6 space-y-4 xl:col-span-5">
           <div className="flex items-start justify-between gap-2 border-b border-border/70 pb-3.5">
             <div>
-              <h3 className="font-display text-lg font-bold text-foreground">Clinical Inputs</h3>
-              <p className="text-xs text-muted-foreground">Score recalculates live on every change</p>
+              <h3 className="font-display text-lg font-bold text-foreground">Clinical inputs</h3>
+              <p className="text-xs text-muted-foreground">The score updates as you type</p>
             </div>
             <button
               type="button"
               onClick={() => setInputs(defaultsOf(card))}
-              className="inline-flex items-center gap-1 rounded-xl border border-border bg-white px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-secondary dark:bg-[#0D132B]"
+              className="inline-flex items-center gap-1 eir-outline-btn rounded-xl px-2.5 py-1 text-xs font-semibold text-primary"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Reset
             </button>
@@ -297,22 +301,17 @@ export default function RiskCalculator({
               <StatusBadge tone="info">{card.model.type}</StatusBadge>
             </div>
 
-            {error && (
-              <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                {error}
-              </div>
-            )}
+            {error && <Notice tone="critical">{error}</Notice>}
 
             {result && (
               <>
-                <div className="grid grid-cols-1 items-center gap-5 rounded-2xl border border-[#DCE0FA] bg-gradient-to-br from-[#F4F6FF] to-white p-5 dark:border-[#2C366B] dark:from-[#151C42] dark:to-[#111632] sm:grid-cols-12">
+                <div className="grid grid-cols-1 items-center gap-5 rounded-2xl border border-tint-line bg-gradient-to-br from-tint to-field p-5 sm:grid-cols-12">
                   <div className="sm:col-span-5 flex justify-center">
                     <RiskArcGauge probability={result.probability} aboveThreshold={result.aboveThreshold} />
                   </div>
                   <div className="space-y-2.5 sm:col-span-7">
                     <StatusBadge tone={result.aboveThreshold ? "critical" : "normal"} dot>
-                      {result.aboveThreshold ? "Above" : "Below"} {percent(card.metrics.threshold)} Screening Threshold
+                      {result.aboveThreshold ? "Above" : "Below"} {percent(card.metrics.threshold)} screening threshold
                     </StatusBadge>
                     <p className="text-sm font-medium text-foreground">
                       {ratio >= 1
@@ -330,10 +329,10 @@ export default function RiskCalculator({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 className="font-display text-sm font-bold text-foreground">
-                        Contributing Factors (Exact Log-Odds)
+                        What moved this score
                       </h4>
                       <p className="text-xs text-muted-foreground">
-                        Relative to the average patient in {card.dataset.name}: right raises risk, left lowers risk.
+                        Log-odds against the average patient in {card.dataset.name}. Right raises risk, left lowers it.
                       </p>
                     </div>
                   </div>
@@ -348,17 +347,12 @@ export default function RiskCalculator({
                   <button
                     type="button"
                     onClick={() =>
-                      exportRiskReport({
-                        card,
-                        inputs,
-                        result,
-                        clinicianName: profile.name,
-                      })
+                      openReport(buildRiskReport({ card, inputs, result, clinicianName: profile.name }))
                     }
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-secondary dark:bg-[#141A3B]"
+                    className="flex w-full items-center justify-center gap-2 eir-outline-btn rounded-xl px-4 py-2 text-xs font-semibold text-foreground"
                   >
                     <Printer className="h-3.5 w-3.5 text-primary" />
-                    Print / Save Risk Report (PDF)
+                    Open printable report
                   </button>
                 </div>
               </>
@@ -371,29 +365,21 @@ export default function RiskCalculator({
       <div className="eir-card p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3.5">
           <div>
-            <h3 className="font-display text-base font-bold text-foreground">Model Validation & Clinical Context</h3>
+            <h3 className="font-display text-base font-bold text-foreground">How far to trust this model</h3>
             <p className="text-xs text-muted-foreground">
               Held-out test evaluation on {card.splits.test.toLocaleString()} patients from {card.dataset.name}
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-xl bg-muted/80 p-1">
-            {[
-              { id: "calibration" as const, label: "Calibration & Metrics" },
-              { id: "guidance" as const, label: "Intended Use & Limits" },
-              { id: "history" as const, label: `Saved (${history?.length ?? 0})` },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setDetailTab(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  detailTab === tab.id ? "eir-nav-active" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            label="Model context"
+            value={detailTab}
+            onChange={setDetailTab}
+            options={[
+              { id: "calibration", label: "Calibration" },
+              { id: "guidance", label: "Use and limits" },
+              { id: "history", label: `Saved (${history?.length ?? 0})` },
+            ]}
+          />
         </div>
 
         {detailTab === "calibration" && (
@@ -428,13 +414,13 @@ export default function RiskCalculator({
             </div>
 
             <div className="lg:col-span-6">
-              <p className="mb-1.5 font-display text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Test-Set Calibration Curve
+              <p className="mb-1.5 font-display text-xs font-bold text-foreground">
+                Calibration on the test set
               </p>
               <div className="rounded-2xl border border-border bg-muted/20 p-3">
                 <ResponsiveContainer width="100%" height={190}>
                   <ScatterChart margin={{ left: -14, right: 10, top: 8, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(130, 140, 195, 0.2)" />
+                    <CartesianGrid stroke="var(--chart-grid)" />
                     <XAxis
                       type="number"
                       dataKey="predicted"
@@ -443,7 +429,7 @@ export default function RiskCalculator({
                       ticks={[0, 0.25, 0.5, 0.75, 1]}
                       tickFormatter={(v) => `${Math.round(v * 100)}%`}
                       fontSize={11}
-                      stroke="#747DA3"
+                      stroke="var(--chart-axis)"
                     />
                     <YAxis
                       type="number"
@@ -453,19 +439,19 @@ export default function RiskCalculator({
                       ticks={[0, 0.25, 0.5, 0.75, 1]}
                       tickFormatter={(v) => `${Math.round(v * 100)}%`}
                       fontSize={11}
-                      stroke="#747DA3"
+                      stroke="var(--chart-axis)"
                     />
                     <ReferenceLine
                       segment={[
                         { x: 0, y: 0 },
                         { x: 1, y: 1 },
                       ]}
-                      stroke="#94A3B8"
+                      stroke="var(--chart-axis)"
                       strokeDasharray="4 4"
                       ifOverflow="hidden"
                     />
-                    <Tooltip formatter={(v: number) => percent(v)} />
-                    <Scatter data={card.metrics.calibration} fill="#5B52EC" isAnimationActive={false} />
+                    <Tooltip {...chartTooltip} formatter={(v: number) => percent(v)} />
+                    <Scatter data={card.metrics.calibration} fill="var(--primary)" isAnimationActive={false} />
                   </ScatterChart>
                 </ResponsiveContainer>
               </div>
@@ -478,9 +464,9 @@ export default function RiskCalculator({
 
         {detailTab === "guidance" && (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div className="rounded-2xl border border-[#D8DCFF] bg-[#F5F6FF] p-5 dark:border-[#2C366B] dark:bg-[#141A3B]">
+            <div className="rounded-2xl border border-tint-line bg-tint p-5">
               <h4 className="mb-2.5 flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Intended Research Use
+                <CheckCircle2 className="h-4 w-4 text-calm-ink" /> Intended Research Use
               </h4>
               <ul className="list-disc space-y-2 pl-5 text-xs leading-relaxed text-foreground/85">
                 {useFor.map((item, i) => (
@@ -488,9 +474,9 @@ export default function RiskCalculator({
                 ))}
               </ul>
             </div>
-            <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-5 dark:border-amber-800/50 dark:bg-amber-950/30">
+            <div className="rounded-2xl border border-attention-line bg-attention-soft p-5">
               <h4 className="mb-2.5 flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                <ShieldAlert className="h-4 w-4 text-amber-600" /> Known Limitations
+                <ShieldAlert className="h-4 w-4 text-attention-ink" /> Known Limitations
               </h4>
               <ul className="list-disc space-y-2 pl-5 text-xs leading-relaxed text-foreground/85">
                 {limits.map((item, i) => (

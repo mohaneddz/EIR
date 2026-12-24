@@ -2,8 +2,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Brain, ChevronRight, HeartPulse } from "lucide-react"
 
-import { HeroBanner } from "@/components/eir/HeroBanner"
-import { PageHeader } from "@/components/eir/PageHeader"
+import { PageHero } from "@/components/eir/PageHero"
 import RiskCalculator from "@/components/risk/RiskCalculator"
 import { fetchRiskModels, type RiskCard } from "@/lib/riskApi"
 
@@ -22,7 +21,7 @@ const RISK_WORKFLOWS: {
     id: "heart",
     title: "Heart Disease Risk",
     subtitle: "Coronary artery disease probability from clinical history, vitals & exercise ECG",
-    image: "/assets/eir/hero-anatomy-heart.webp",
+    image: "/assets/eir/card-ecg.webp",
     icon: HeartPulse,
     useFor: [
       "Estimating pre-test probability of coronary disease for a patient referred with chest pain who has completed an exercise ECG test.",
@@ -83,25 +82,12 @@ export default function Risk({ initialModel }: { initialModel?: RiskKey }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header + Hero */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="flex flex-col justify-center xl:col-span-6">
-          <PageHeader
-            title="Risk"
-            accentTitle="Prediction"
-            subtitle="Structured cardiovascular and cerebrovascular logistic risk models with exact log-odds factor decomposition and test-set calibration."
-          />
-        </div>
-        <div className="xl:col-span-6">
-          <HeroBanner
-            title="Dual Risk Assessment"
-            description="Evaluate heart disease and stroke risk models locally, inspect which clinical inputs move the score, and link results to patient records."
-            image="/assets/eir/hero-signals.webp"
-            badge="Transparent Log-Odds Models"
-            compact
-          />
-        </div>
-      </section>
+      <PageHero
+        title="Risk"
+        accentTitle="Prediction"
+        description="Score heart disease and stroke risk, and see exactly how much each input moved the result."
+        image="/assets/eir/hero-anatomy-heart.webp"
+      />
 
       {/* Two Illustrated Workflow Cards */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -116,8 +102,8 @@ export default function Risk({ initialModel }: { initialModel?: RiskKey }) {
               onClick={() => switchModel(wf.id)}
               className={`group flex items-center gap-4 rounded-2xl border p-3.5 text-left transition-all ${
                 isActive
-                  ? "border-[#5B52EC] bg-white shadow-[0_14px_30px_-14px_rgba(74,76,224,0.38)] ring-2 ring-[#7C5CFF]/25 dark:bg-[#171E47]"
-                  : "border-border/80 bg-white/80 hover:-translate-y-0.5 hover:border-[#B6BEFF] dark:bg-[#121735]"
+                  ? "border-primary bg-white shadow-[0_14px_30px_-14px_rgba(74,76,224,0.38)] ring-2 ring-brand-to/25"
+                  : "border-border/80 bg-surface hover:-translate-y-0.5 hover:border-tint-line"
               }`}
             >
               <img
