@@ -89,8 +89,8 @@ function buildReport(title: string, bodyHtml: string, clinicianName: string): Pr
       text-align: center;
     }
     .img-box img {
-      max-width: 100%;
-      max-height: 260px;
+      width: 100%;
+      height: 250px;
       object-fit: contain;
     }
     .img-caption {
@@ -184,13 +184,13 @@ export function buildImagingReport(params: {
       Modality: ${esc(card.modality)} | Architecture: ${esc(card.architecture)} (ONNX) | Image: ${esc(imageName)}
     </p>
     <div class="card">
-      <div style="font-size:11px; text-transform:uppercase; color:#5E6687; font-weight:600;">Top Predicted Class</div>
+      <div style="font-size:11px; text-transform:uppercase; color:#5E6687; font-weight:600;">Prediction</div>
       <div style="font-size:24px; font-weight:800; color:#0F1430; margin-top:4px;">
         ${esc(top.name)} <span style="color:#4349DF;">(${pct(top.probability)})</span>
       </div>
       <p style="margin:6px 0 0; font-size:13px; color:#333A5C;">${esc(card.classes[prediction.predicted].description)}</p>
     </div>
-    <h2>Visual Comparison &amp; Attention Attribution</h2>
+    <h2>Image and attention heatmap</h2>
     <div class="grid-2">
       <div class="img-box">
         <img src="${imageUrl}" alt="Original image" />
@@ -198,7 +198,7 @@ export function buildImagingReport(params: {
       </div>
       <div class="img-box">
         <img src="${prediction.heatmap}" alt="CAM attention heatmap" />
-        <div class="img-caption">CAM Attention Attribution (model focus, not lesion segmentation)</div>
+        <div class="img-caption">Attention heatmap (where the model looked, not a lesion outline)</div>
       </div>
     </div>
     <h2>Class Probability Distribution</h2>

@@ -426,7 +426,7 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                                 ? "bg-gradient-to-r from-brand-from to-brand-to"
                                 : "bg-tint-line"
                             }`}
-                            style={{ width: `${Math.max(2, entry.probability * 100)}%` }}
+                            style={{ width: `${Math.max(0.6, entry.probability * 100)}%` }}
                           />
                         </div>
                       </li>
