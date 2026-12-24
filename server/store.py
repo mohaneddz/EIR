@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-_DATA_DIR = Path(__file__).resolve().parent / "data"
+_DATA_DIR = Path(os.environ.get("EIR_HOME") or Path(__file__).resolve().parent / "data")
 DB_PATH = Path(os.environ.get("EIR_DB") or _DATA_DIR / "eir.sqlite3")
 
 SCHEMA = """

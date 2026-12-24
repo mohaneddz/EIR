@@ -6,7 +6,7 @@ import { EirLogo } from "@/components/eir/EirLogo"
 import { useEir } from "@/context/EirContext"
 import { isTauri, startServer } from "@/lib/desktop"
 
-const SLOW_START_MS = 25000
+const SLOW_START_MS = 45000
 
 /** Pages load their data once on mount, so hold them back until the server has answered. */
 export function StartupGate({ children }: { children: ReactNode }) {

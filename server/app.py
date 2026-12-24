@@ -5,7 +5,8 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file
 from PIL import Image, UnidentifiedImageError
 
-load_dotenv(Path(__file__).with_name(".env"))
+# The packaged app keeps its settings and database in EIR_HOME, outside the install folder.
+load_dotenv(Path(os.environ["EIR_HOME"]) / ".env" if os.environ.get("EIR_HOME") else Path(__file__).with_name(".env"))
 
 import risk
 from chat import ChatUnavailable, chat_enabled, complete
