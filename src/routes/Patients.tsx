@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   Activity,
-  AlertTriangle,
   ArrowUpRight,
   Check,
   ClipboardList,
   FileText,
+  Flag,
   Pencil,
   Plus,
   Printer,
@@ -18,15 +18,16 @@ import {
   Users,
 } from "lucide-react"
 
-import { HeroBanner } from "@/components/eir/HeroBanner"
-import { PageHeader } from "@/components/eir/PageHeader"
-import { StatCard } from "@/components/eir/StatCard"
+import { Notice } from "@/components/eir/Notice"
+import { PageHero } from "@/components/eir/PageHero"
+import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import { Input } from "@/components/ui/input"
 import AnalysisList from "@/components/records/AnalysisList"
 import PatientForm from "@/components/records/PatientForm"
 import { errorMessage } from "@/lib/api"
-import { exportPatientSummaryReport } from "@/lib/reportExport"
+import { initials } from "@/lib/initials"
+import { buildPatientReport } from "@/lib/reportExport"
 import { riskRoutes } from "@/lib/riskApi"
 import { toolRoutes } from "@/lib/visionApi"
 import {
@@ -35,6 +36,7 @@ import {
   deleteAnalysis,
   deletePatient,
   formatDate,
+  getPatient,
   listAnalyses,
   listPatients,
   updatePatient,
@@ -42,6 +44,7 @@ import {
   type Patient,
 } from "@/lib/recordsApi"
 import { useEir } from "@/context/EirContext"
+import { useWorkspaceUi } from "@/context/WorkspaceUiContext"
 
 const QUICK_TOOLS = [
   { label: "Brain MRI", route: toolRoutes.brain, category: "Imaging" },
@@ -54,13 +57,6 @@ const QUICK_TOOLS = [
 ]
 
 const sexLabel = { F: "Female", M: "Male", X: "Other" }
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return "PT"
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-}
 
 function appendPatientParam(route: string, patientId: number) {
   return route.includes("?") ? `${route}&patient=${patientId}` : `${route}?patient=${patientId}`
@@ -76,6 +72,7 @@ function PatientDetailPanel({
   onDeleted: () => void
 }) {
   const { profile, refreshAlerts } = useEir()
+  const { confirm, notify, openReport } = useWorkspaceUi()
   const [analyses, setAnalyses] = useState<Analysis[] | null>(null)
   const [tab, setTab] = useState<"summary" | "timeline" | "tools">("summary")
   const [editing, setEditing] = useState(false)
@@ -104,12 +101,16 @@ function PatientDetailPanel({
   }
 
   const remove = async () => {
-    if (!window.confirm(`Delete ${patient.name}? Saved analyses will remain in Analysis History without a linked patient.`)) {
-      return
-    }
+    const accepted = await confirm({
+      title: `Delete ${patient.name}?`,
+      description: "The record and its notes are removed for good. Saved analyses stay in Reports without a linked patient.",
+      confirmLabel: "Delete patient",
+    })
+    if (!accepted) return
     try {
       await deletePatient(patient.id)
       refreshAlerts()
+      notify(`${patient.name} deleted`)
       onDeleted()
     } catch (err) {
       setError(errorMessage(err))
@@ -117,15 +118,21 @@ function PatientDetailPanel({
   }
 
   const removeAnalysis = async (analysis: Analysis) => {
-    if (!window.confirm(`Delete this ${analysis.title.toLowerCase()} result?`)) return
-    await deleteAnalysis(analysis.id)
-    setAnalyses((prev) => prev?.filter((a) => a.id !== analysis.id) ?? null)
-    onChanged({
-      ...patient,
-      analysisCount: Math.max(0, patient.analysisCount - 1),
-      flaggedCount: Math.max(0, patient.flaggedCount - Number(analysis.flagged)),
+    const accepted = await confirm({
+      title: "Delete this result?",
+      description: `${analysis.title}: ${analysis.summary}. This cannot be undone.`,
+      confirmLabel: "Delete result",
     })
-    refreshAlerts()
+    if (!accepted) return
+    try {
+      await deleteAnalysis(analysis.id)
+      setAnalyses((prev) => prev?.filter((a) => a.id !== analysis.id) ?? null)
+      onChanged(await getPatient(patient.id))
+      refreshAlerts()
+      notify("Result deleted")
+    } catch (err) {
+      setError(errorMessage(err))
+    }
   }
 
   const age = ageOf(patient)
@@ -135,8 +142,8 @@ function PatientDetailPanel({
       {/* Profile Header */}
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-4">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4349DF] to-[#7C5CFF] font-display text-base font-bold text-white shadow-sm">
-            {initials(patient.name)}
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-from to-brand-to font-display text-base font-bold text-white shadow-sm">
+            {initials(patient.name, "PT")}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -162,20 +169,16 @@ function PatientDetailPanel({
           <button
             type="button"
             onClick={() =>
-              exportPatientSummaryReport({
-                patient,
-                analyses: analyses ?? [],
-                clinicianName: profile.name,
-              })
+              openReport(buildPatientReport({ patient, analyses: analyses ?? [], clinicianName: profile.name }))
             }
             title="Print or save patient summary as PDF"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-secondary dark:bg-[#141A3B]"
+            className="inline-flex items-center gap-1.5 eir-outline-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-foreground"
           >
-            <Printer className="h-3.5 w-3.5 text-primary" /> Summary PDF
+            <Printer className="h-3.5 w-3.5 text-primary" /> Report
           </button>
           <Link
             to={`/assistant?patient=${patient.id}`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4D9FB] bg-[#F2F4FF] px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-[#E7EBFF] dark:border-[#343E7D] dark:bg-[#1B224C]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-tint-line bg-tint px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-tint"
           >
             <Sparkles className="h-3.5 w-3.5" /> Ask EIR
           </Link>
@@ -191,7 +194,7 @@ function PatientDetailPanel({
             type="button"
             onClick={remove}
             title="Delete patient"
-            className="rounded-xl border border-border p-2 text-muted-foreground transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
+            className="rounded-xl border border-border p-2 text-muted-foreground transition hover:border-critical-line hover:bg-critical-soft hover:text-critical-ink"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -210,29 +213,19 @@ function PatientDetailPanel({
         />
       )}
 
-      {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-muted/70 p-1">
-        {[
-          { id: "summary" as const, label: "Record Summary" },
-          { id: "timeline" as const, label: `Saved Analyses (${analyses?.length ?? patient.analysisCount})` },
-          { id: "tools" as const, label: "Run Clinical Tools" },
-        ].map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-              tab === item.id
-                ? "eir-nav-active"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <SegmentedTabs
+        label="Patient record sections"
+        value={tab}
+        onChange={setTab}
+        className="self-start"
+        options={[
+          { id: "summary", label: "Summary" },
+          { id: "timeline", label: `Analyses (${analyses?.length ?? patient.analysisCount})` },
+          { id: "tools", label: "Run a tool" },
+        ]}
+      />
 
-      {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl bg-critical-soft px-3 py-2 text-xs font-medium text-critical-ink">{error}</p>}
 
       {tab === "summary" && (
         <div className="space-y-5">
@@ -256,7 +249,7 @@ function PatientDetailPanel({
             </div>
             <div className="rounded-xl border border-border/70 bg-muted/35 p-3">
               <p className="text-[11px] font-medium text-muted-foreground">Last Activity</p>
-              <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
+              <p className="mt-1 text-xs font-semibold leading-snug text-foreground">
                 {patient.lastAnalysisAt ? formatDate(patient.lastAnalysisAt) : "None yet"}
               </p>
             </div>
@@ -265,13 +258,13 @@ function PatientDetailPanel({
           {/* Clinical Notes Editor */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor={`notes-${patient.id}`} className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <FileText className="h-3.5 w-3.5 text-primary" /> Clinical Notes & History
+              <label htmlFor={`notes-${patient.id}`} className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <FileText className="h-3.5 w-3.5 text-primary" /> Clinical notes
               </label>
               <span className="text-[11px] text-muted-foreground">
                 {noteState === "saving" && "Saving..."}
                 {noteState === "saved" && (
-                  <span className="inline-flex items-center gap-1 font-medium text-emerald-600">
+                  <span className="inline-flex items-center gap-1 font-medium text-calm-ink">
                     <Check className="h-3 w-3" /> Saved locally
                   </span>
                 )}
@@ -286,14 +279,14 @@ function PatientDetailPanel({
               rows={4}
               maxLength={4000}
               placeholder="Document allergies, active medications, relevant comorbidities, or follow-up plans..."
-              className="w-full resize-y rounded-xl border border-input bg-white/90 px-3.5 py-2.5 text-sm leading-relaxed text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20 dark:bg-[#0D132B]"
+              className="w-full resize-y rounded-xl border border-input bg-field px-3.5 py-2.5 text-sm leading-relaxed text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
             />
           </div>
 
           {/* Latest 3 Analyses Preview */}
           <div>
             <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-foreground">Recent Record Activity</h3>
+              <h3 className="font-display text-sm font-bold text-foreground">Latest results</h3>
               {analyses && analyses.length > 3 && (
                 <button
                   type="button"
@@ -341,7 +334,7 @@ function PatientDetailPanel({
               <Link
                 key={tool.route}
                 to={appendPatientParam(tool.route, patient.id)}
-                className="group flex items-center justify-between rounded-xl border border-border bg-white/85 px-4 py-3 transition hover:border-primary/50 hover:bg-[#F3F5FF] dark:bg-[#141A3B] dark:hover:bg-[#1C2452]"
+                className="group flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 transition hover:border-primary/50 hover:bg-tint"
               >
                 <div>
                   <p className="font-display text-sm font-bold text-foreground group-hover:text-primary">{tool.label}</p>
@@ -364,7 +357,7 @@ export default function Patients() {
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<"all" | "flagged" | "active">("all")
   const [patients, setPatients] = useState<Patient[] | null>(null)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(searchParams.get("new") === "1")
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(() => {
@@ -404,48 +397,18 @@ export default function Patients() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header + Stats + Hero */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="flex flex-col justify-between gap-5 xl:col-span-7">
-          <PageHeader
-            title="Patient"
-            accentTitle="Management"
-            subtitle="Local patient directory, clinical notes, and longitudinal analysis records stored on this machine."
-          />
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-            <StatCard icon={Users} label="Total Patients" value={patients ? metrics.total : null} tone="indigo" />
-            <StatCard icon={UserCheck} label="With Analyses" value={patients ? metrics.withAnalyses : null} tone="azure" />
-            <StatCard
-              icon={AlertTriangle}
-              label="Flagged Records"
-              value={patients ? metrics.flaggedPatients : null}
-              tone={metrics.flaggedPatients > 0 ? "rose" : "emerald"}
-            />
-            <StatCard icon={ClipboardList} label="Linked Results" value={patients ? metrics.totalAnalyses : null} tone="violet" />
-          </div>
-        </div>
-
-        <div className="xl:col-span-5">
-          <HeroBanner
-            title="Unified Patient Records"
-            description="Organize patient demographics, clinical notes, and saved AI imaging or risk results in a private local SQLite store."
-            image="/assets/eir/hero-patients.webp"
-            badge="Local SQLite Store"
-            compact
-            className="h-full"
-            action={
-              <button
-                type="button"
-                onClick={() => setCreating(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#141943] shadow-md transition hover:bg-[#EEF0FF]"
-              >
-                <Plus className="h-3.5 w-3.5 text-[#4349DF]" />
-                Add Patient
-              </button>
-            }
-          />
-        </div>
-      </section>
+      <PageHero
+        title="Patient"
+        accentTitle="Records"
+        description="Demographics, clinical notes and saved results, kept in a private database on this computer."
+        image="/assets/eir/hero-patients.webp"
+        stats={[
+          { icon: Users, label: "Patients", value: patients ? metrics.total : null },
+          { icon: UserCheck, label: "With analyses", value: patients ? metrics.withAnalyses : null },
+          { icon: Flag, label: "Flagged records", value: patients ? metrics.flaggedPatients : null },
+          { icon: ClipboardList, label: "Linked results", value: patients ? metrics.totalAnalyses : null },
+        ]}
+      />
 
       {/* Master-Detail Split */}
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -453,7 +416,7 @@ export default function Patients() {
         <div className="eir-card flex flex-col gap-4 p-5 xl:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-foreground">Patient Directory</h2>
+              <h2 className="font-display text-lg font-bold text-foreground">Directory</h2>
               <p className="text-xs text-muted-foreground">
                 {patients ? `${filtered.length} of ${patients.length} patient${patients.length === 1 ? "" : "s"}` : "Loading directory..."}
               </p>
@@ -490,32 +453,23 @@ export default function Patients() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search patients by name or MRN..."
-                className="rounded-xl bg-white/90 pl-9 dark:bg-[#0D132B]"
+                className="rounded-xl bg-field pl-9"
               />
             </div>
-            <div className="flex items-center gap-1 rounded-xl bg-muted/70 p-1">
-              {[
-                { id: "all" as const, label: "All" },
-                { id: "flagged" as const, label: "Flagged" },
-                { id: "active" as const, label: "Active" },
-              ].map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setFilter(pill.id)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    filter === pill.id
-                      ? "bg-white text-primary shadow-2xs dark:bg-[#1D2554] dark:text-white"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedTabs
+              label="Filter patients"
+              tone="soft"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { id: "all", label: "All" },
+                { id: "flagged", label: "Flagged" },
+                { id: "active", label: "Active" },
+              ]}
+            />
           </div>
 
-          {error && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">{error}</p>}
+          {error && <Notice tone="attention">{error}</Notice>}
 
           {/* Compact Scannable Table */}
           {patients && filtered.length === 0 ? (
@@ -534,11 +488,11 @@ export default function Patients() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border/80 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    <th className="pb-2.5 pr-3">Patient</th>
+                  <tr className="border-b border-border/80 text-xs font-semibold text-muted-foreground">
+                    <th className="pb-2.5 pl-3 pr-3">Patient</th>
                     <th className="pb-2.5 pr-3">Age / Sex</th>
                     <th className="pb-2.5 pr-3 text-center">Saved</th>
-                    <th className="pb-2.5 text-right">Status</th>
+                    <th className="pb-2.5 pr-3 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/50">
@@ -551,20 +505,20 @@ export default function Patients() {
                         onClick={() => select(patient.id)}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? "bg-[#EEF0FF] dark:bg-[#1E2558]"
+                            ? "bg-tint"
                             : "hover:bg-muted/45"
                         }`}
                       >
-                        <td className="py-2.5 pr-3">
+                        <td className="rounded-l-xl py-2.5 pl-3 pr-3">
                           <div className="flex items-center gap-2.5">
                             <span
                               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-bold ${
                                 isSelected
                                   ? "eir-nav-active"
-                                  : "bg-[#EEF0FF] text-[#2B31A8] dark:bg-[#232A61] dark:text-[#C7C9FF]"
+                                  : "bg-tint text-tint-ink"
                               }`}
                             >
-                              {initials(patient.name)}
+                              {initials(patient.name, "PT")}
                             </span>
                             <div className="min-w-0">
                               <p className="truncate font-semibold text-foreground">{patient.name}</p>
@@ -580,7 +534,7 @@ export default function Patients() {
                         <td className="py-2.5 pr-3 text-center text-xs font-semibold tabular-nums text-foreground">
                           {patient.analysisCount}
                         </td>
-                        <td className="py-2.5 text-right">
+                        <td className="rounded-r-xl py-2.5 pr-3 text-right">
                           <StatusBadge
                             tone={patient.flaggedCount > 0 ? "warning" : patient.analysisCount > 0 ? "normal" : "info"}
                             dot
@@ -615,12 +569,12 @@ export default function Patients() {
             />
           ) : (
             <div className="eir-card flex h-full min-h-[380px] flex-col items-center justify-center p-8 text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF0FF] text-primary dark:bg-[#232A61]">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-tint text-primary">
                 <Activity className="h-6 w-6" />
               </div>
-              <h3 className="font-display text-lg font-bold text-foreground">Select a Patient Record</h3>
+              <h3 className="font-display text-lg font-bold text-foreground">Select a patient</h3>
               <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
-                Choose any patient from the directory to view their clinical notes, longitudinal saved analyses, or launch an EIR model for them.
+                Pick someone from the directory to read their notes, review saved results or run a tool for them.
               </p>
             </div>
           )}

@@ -1,44 +1,36 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { AlertTriangle, CheckCircle2, ClipboardList, Filter, Search } from "lucide-react"
+import { CheckCircle2, ClipboardList, Filter, Flag, Search } from "lucide-react"
 
-import { HeroBanner } from "@/components/eir/HeroBanner"
-import { PageHeader } from "@/components/eir/PageHeader"
-import { StatCard } from "@/components/eir/StatCard"
+import { Notice } from "@/components/eir/Notice"
+import { PageHero } from "@/components/eir/PageHero"
 import { Input } from "@/components/ui/input"
 import AnalysisList from "@/components/records/AnalysisList"
 import { errorMessage } from "@/lib/api"
-import { pageName } from "@/lib/pageNames"
 import { riskRoutes } from "@/lib/riskApi"
 import { toolRoutes } from "@/lib/visionApi"
 import { deleteAnalysis, listAnalyses, type Analysis } from "@/lib/recordsApi"
 import { useEir } from "@/context/EirContext"
+import { useWorkspaceUi } from "@/context/WorkspaceUiContext"
 
-const MODEL_OPTIONS = Object.entries({ ...toolRoutes, ...riskRoutes }).map(([id, route]) => ({
-  id,
-  name:
-    id === "brain"
-      ? "Brain MRI Classifier"
-      : id === "pneumonia"
-        ? "Chest X-ray Pneumonia"
-        : id === "breast"
-          ? "Breast Ultrasound"
-          : id === "blood"
-            ? "Blood Cell Classifier"
-            : id === "skin"
-              ? "Skin Lesion Classifier"
-              : id === "heart"
-                ? "Heart Disease Risk"
-                : id === "stroke"
-                  ? "Stroke Risk"
-                  : pageName(route),
-}))
+const MODEL_NAMES: Record<string, string> = {
+  brain: "Brain MRI",
+  pneumonia: "Chest X-ray",
+  breast: "Breast ultrasound",
+  blood: "Blood cell",
+  skin: "Skin lesion",
+  heart: "Heart disease risk",
+  stroke: "Stroke risk",
+}
+
+const MODEL_OPTIONS = Object.entries({ ...toolRoutes, ...riskRoutes }).map(([id]) => ({ id, name: MODEL_NAMES[id] ?? id }))
 
 export default function History() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { refreshAlerts } = useEir()
-  const [model, setModel] = useState(searchParams.get("model") ?? "")
-  const [flaggedOnly, setFlaggedOnly] = useState(searchParams.get("flagged") === "1")
+  const { confirm, notify } = useWorkspaceUi()
+  const model = searchParams.get("model") ?? ""
+  const flaggedOnly = searchParams.get("flagged") === "1"
   const [search, setSearch] = useState("")
   const [analyses, setAnalyses] = useState<Analysis[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -65,51 +57,38 @@ export default function History() {
     )
   }, [analyses, search])
 
-  const flaggedCount = useMemo(() => (analyses ?? []).filter((a) => a.flagged).length, [analyses])
+  const flaggedCount = useMemo(() => filtered.filter((a) => a.flagged).length, [filtered])
 
   const remove = async (analysis: Analysis) => {
-    if (!window.confirm(`Delete this ${analysis.title.toLowerCase()} result?`)) return
-    await deleteAnalysis(analysis.id)
-    setAnalyses((prev) => prev?.filter((a) => a.id !== analysis.id) ?? null)
-    refreshAlerts()
+    const accepted = await confirm({
+      title: "Delete this result?",
+      description: `${analysis.title}: ${analysis.summary}. This cannot be undone.`,
+      confirmLabel: "Delete result",
+    })
+    if (!accepted) return
+    try {
+      await deleteAnalysis(analysis.id)
+      setAnalyses((prev) => prev?.filter((a) => a.id !== analysis.id) ?? null)
+      refreshAlerts()
+      notify("Result deleted")
+    } catch (err) {
+      setError(errorMessage(err))
+    }
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="flex flex-col justify-center xl:col-span-6">
-          <PageHeader
-            title="Analysis"
-            accentTitle="History & Reports"
-            subtitle="Complete archive of saved medical imaging classifications and cardiovascular risk predictions."
-          />
-        </div>
-        <div className="xl:col-span-6">
-          <HeroBanner
-            title="Your Analysis Archive"
-            description="Find saved imaging and risk results, review flagged cases, and return to patient records."
-            image="/assets/eir/hero-history.webp"
-            badge="Saved Results"
-            compact
-          />
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard icon={ClipboardList} label="Loaded Results" value={analyses ? filtered.length : null} tone="indigo" />
-        <StatCard
-          icon={AlertTriangle}
-          label="Flagged for Review"
-          value={analyses ? flaggedCount : null}
-          tone={flaggedCount > 0 ? "rose" : "emerald"}
-        />
-        <StatCard
-          icon={CheckCircle2}
-          label="Routine Results"
-          value={analyses ? analyses.length - flaggedCount : null}
-          tone="emerald"
-        />
-      </div>
+      <PageHero
+        title="Saved"
+        accentTitle="Reports"
+        description="Every imaging and risk result you saved. Filter by tool, find flagged cases and jump back to the patient."
+        image="/assets/eir/hero-history.webp"
+        stats={[
+          { icon: ClipboardList, label: "Results shown", value: analyses ? filtered.length : null },
+          { icon: Flag, label: "Flagged for review", value: analyses ? flaggedCount : null },
+          { icon: CheckCircle2, label: "Routine", value: analyses ? filtered.length - flaggedCount : null },
+        ]}
+      />
 
       <section className="eir-card p-5 sm:p-6 space-y-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -119,7 +98,7 @@ export default function History() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by patient, finding, model, or note..."
-              className="rounded-xl bg-white/90 pl-9 dark:bg-[#0D132B]"
+              className="rounded-xl bg-field pl-9"
             />
           </div>
 
@@ -130,7 +109,6 @@ export default function History() {
                 value={model}
                 onChange={(e) => {
                   const next = e.target.value
-                  setModel(next)
                   setSearchParams((prev) => {
                     const params = new URLSearchParams(prev)
                     if (next) params.set("model", next)
@@ -138,9 +116,9 @@ export default function History() {
                     return params
                   })
                 }}
-                className="rounded-xl border border-input bg-white px-3 py-1.5 text-xs font-medium text-foreground dark:bg-[#0D132B]"
+                className="rounded-xl border border-input bg-field px-3 py-1.5 text-xs font-medium text-foreground"
               >
-                <option value="">All Models</option>
+                <option value="">All models</option>
                 {MODEL_OPTIONS.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
@@ -153,7 +131,6 @@ export default function History() {
               type="button"
               onClick={() => {
                 const next = !flaggedOnly
-                setFlaggedOnly(next)
                 setSearchParams((prev) => {
                   const params = new URLSearchParams(prev)
                   if (next) params.set("flagged", "1")
@@ -163,16 +140,16 @@ export default function History() {
               }}
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 flaggedOnly
-                  ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200"
-                  : "border-border bg-white text-muted-foreground hover:text-foreground dark:bg-[#0D132B]"
+                  ? "border-attention-line bg-attention-soft text-attention-ink"
+                  : "border-border bg-field text-muted-foreground hover:text-foreground"
               }`}
             >
-              Flagged Only
+              Flagged only
             </button>
           </div>
         </div>
 
-        {error && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">{error}</p>}
+        {error && <Notice tone="attention">{error}</Notice>}
 
         {analyses === null && !error ? (
           <p className="py-10 text-center text-sm text-muted-foreground">Loading saved analyses...</p>
