@@ -1,12 +1,14 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Manrope", "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.625rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -30,6 +32,25 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-field: var(--field);
+  --color-surface: var(--surface);
+  --color-tint: var(--tint);
+  --color-tint-line: var(--tint-line);
+  --color-tint-ink: var(--tint-ink);
+  --color-brand-from: var(--brand-from);
+  --color-brand-to: var(--brand-to);
+  --color-calm: var(--calm);
+  --color-calm-soft: var(--calm-soft);
+  --color-calm-line: var(--calm-line);
+  --color-calm-ink: var(--calm-ink);
+  --color-attention: var(--attention);
+  --color-attention-soft: var(--attention-soft);
+  --color-attention-line: var(--attention-line);
+  --color-attention-ink: var(--attention-ink);
+  --color-critical: var(--critical);
+  --color-critical-soft: var(--critical-soft);
+  --color-critical-line: var(--critical-line);
+  --color-critical-ink: var(--critical-ink);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -66,7 +87,7 @@
   --muted-foreground: #5E6687;
   --accent: #EAEBFF;
   --accent-foreground: #2B31A8;
-  --destructive: #DC2626;
+  --destructive: #A62BD1;
   --border: #E0E4FA;
   --input: #DDE1F8;
   --ring: #7C5CFF;
@@ -85,6 +106,32 @@
   --sidebar-accent-foreground: #2B31A8;
   --sidebar-border: #E3E7FA;
   --sidebar-ring: #7C5CFF;
+
+  /* Accent-driven brand ramp: every gradient and tint derives from these */
+  --brand-from: #4349DF;
+  --brand-to: #7C5CFF;
+  --field: #FFFFFF;
+  --surface: rgba(255, 255, 255, 0.92);
+  --tint: color-mix(in oklab, var(--brand-to) 11%, #FFFFFF);
+  --tint-line: color-mix(in oklab, var(--brand-to) 26%, #FFFFFF);
+  --tint-ink: color-mix(in oklab, var(--brand-from) 78%, #0F1430);
+
+  /* Status tones stay inside the palette: azure = routine, violet = review, orchid = critical */
+  --calm: #4DA8FF;
+  --calm-soft: #EAF3FF;
+  --calm-line: #C6DFFF;
+  --calm-ink: #1F5FB8;
+  --attention: #8B3DFF;
+  --attention-soft: #F3ECFF;
+  --attention-line: #DCCBFF;
+  --attention-ink: #6426C9;
+  --critical: #B23BE0;
+  --critical-soft: #FAEDFF;
+  --critical-line: #E9C8F8;
+  --critical-ink: #861DAB;
+
+  --chart-axis: #747DA3;
+  --chart-grid: rgba(110, 100, 220, 0.14);
 }
 
 .dark {
@@ -94,7 +141,7 @@
   --card-foreground: #F1F4FF;
   --popover: #141A38;
   --popover-foreground: #F1F4FF;
-  --primary: #7C5CFF;
+  --primary: #9A82FF;
   --primary-foreground: #FFFFFF;
   --secondary: #1B2247;
   --secondary-foreground: #D7DCFF;
@@ -102,7 +149,7 @@
   --muted-foreground: #9BA3C7;
   --accent: #1F2752;
   --accent-foreground: #C7C9FF;
-  --destructive: #EF4444;
+  --destructive: #C85CF0;
   --border: #252E5B;
   --input: #252E5B;
   --ring: #7C5CFF;
@@ -115,16 +162,48 @@
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: #202852;
   --sidebar-ring: #7C5CFF;
+
+  --field: #0D132B;
+  --surface: #141A3B;
+  --tint: color-mix(in oklab, var(--brand-to) 24%, #10152F);
+  --tint-line: color-mix(in oklab, var(--brand-to) 40%, #10152F);
+  --tint-ink: color-mix(in oklab, var(--brand-to) 34%, #F1F4FF);
+
+  --calm: #5BB0FF;
+  --calm-soft: #112A4F;
+  --calm-line: #24508A;
+  --calm-ink: #9CCDFF;
+  --attention: #A06BFF;
+  --attention-soft: #2A1B58;
+  --attention-line: #4F3796;
+  --attention-ink: #CDB5FF;
+  --critical: #C85CF0;
+  --critical-soft: #36164A;
+  --critical-line: #6A2E8C;
+  --critical-ink: #EBB3FF;
+
+  --chart-axis: #8E98CC;
+  --chart-grid: rgba(150, 150, 255, 0.13);
 }
 
 /* Optional Accent Overrides from Settings */
 [data-accent="azure"] {
-  --primary: #2563EB;
+  --primary: #1F6FE5;
   --ring: #4DA8FF;
+  --brand-from: #1D5FD6;
+  --brand-to: #4DA8FF;
 }
 [data-accent="violet"] {
-  --primary: #6D28D9;
-  --ring: #8B5CF6;
+  --primary: #7A35E8;
+  --ring: #A06BFF;
+  --brand-from: #6A2BD9;
+  --brand-to: #A06BFF;
+}
+.dark[data-accent="azure"] {
+  --primary: #6DB4FF;
+}
+.dark[data-accent="violet"] {
+  --primary: #B794FF;
 }
 
 @custom-variant dark (&:is(.dark *));

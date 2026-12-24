@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import {
   Brain,
-  ChevronRight,
-  Cpu,
+  ClipboardList,
   Database,
   Droplets,
   Layers,
@@ -13,9 +12,7 @@ import {
   Waves,
 } from "lucide-react"
 
-import { HeroBanner } from "@/components/eir/HeroBanner"
-import { PageHeader } from "@/components/eir/PageHeader"
-import { StatCard } from "@/components/eir/StatCard"
+import { PageHero } from "@/components/eir/PageHero"
 import ClassifierWorkbench from "@/components/vision/ClassifierWorkbench"
 import { fetchStats } from "@/lib/recordsApi"
 import { fetchModels, percent, type ModelCard } from "@/lib/visionApi"
@@ -36,7 +33,7 @@ const MODALITIES: ModalityConfig[] = [
   {
     id: "brain",
     title: "Brain MRI",
-    modalityLabel: "Modality: MRI",
+    modalityLabel: "MRI slice",
     image: "/assets/eir/modality-mri.webp",
     icon: Brain,
     useFor: [
@@ -52,7 +49,7 @@ const MODALITIES: ModalityConfig[] = [
   {
     id: "pneumonia",
     title: "Chest X-ray",
-    modalityLabel: "Modality: X-ray",
+    modalityLabel: "Radiograph",
     image: "/assets/eir/modality-xray.webp",
     icon: Stethoscope,
     useFor: [
@@ -68,7 +65,7 @@ const MODALITIES: ModalityConfig[] = [
   {
     id: "breast",
     title: "Breast Ultrasound",
-    modalityLabel: "Modality: Ultrasound",
+    modalityLabel: "Ultrasound frame",
     image: "/assets/eir/modality-ultrasound.webp",
     icon: Waves,
     useFor: [
@@ -84,7 +81,7 @@ const MODALITIES: ModalityConfig[] = [
   {
     id: "blood",
     title: "Blood Cell",
-    modalityLabel: "Modality: Microscopy",
+    modalityLabel: "Microscopy",
     image: "/assets/eir/modality-blood.webp",
     icon: Droplets,
     useFor: [
@@ -100,7 +97,7 @@ const MODALITIES: ModalityConfig[] = [
   {
     id: "skin",
     title: "Skin Lesion",
-    modalityLabel: "Modality: Dermoscopy",
+    modalityLabel: "Dermoscopy",
     image: "/assets/eir/modality-skin.webp",
     icon: ScanSearch,
     useFor: [
@@ -171,59 +168,20 @@ export default function Imaging({ initialModality }: { initialModality?: Modalit
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header + Stats + Hero */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="flex flex-col justify-between gap-5 xl:col-span-7">
-          <PageHeader
-            title="Medical"
-            accentTitle="Imaging"
-            subtitle="Local ONNX multi-modality image classification across MRI, radiography, ultrasound, hematology microscopy, and dermoscopy."
-          />
+      <PageHero
+        title="Medical"
+        accentTitle="Imaging"
+        description="Classify MRI, X-ray, ultrasound, microscopy and dermoscopy images, with a heatmap of where the model looked."
+        image="/assets/eir/hero-imaging.webp"
+        stats={[
+          { icon: Layers, label: "Scan types", value: cardList.length || null, to: "/models" },
+          { icon: Sparkles, label: "Mean test AUC", value: meanAuc, to: "/models" },
+          { icon: Database, label: "Held-out test images", value: totalTestImages > 0 ? totalTestImages.toLocaleString() : null },
+          { icon: ClipboardList, label: "Saved cases", value: savedImagingCount, to: "/history" },
+        ]}
+      />
 
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-            <StatCard
-              icon={Layers}
-              label="Active Models"
-              value={cardList.length > 0 ? `${cardList.length} / 5` : "5"}
-              hint="Local ONNX"
-              tone="indigo"
-            />
-            <StatCard
-              icon={Sparkles}
-              label="Mean Test AUC"
-              value={meanAuc}
-              tone="violet"
-            />
-            <StatCard
-              icon={Database}
-              label="Test Eval Set"
-              value={totalTestImages > 0 ? totalTestImages.toLocaleString() : null}
-              tone="azure"
-            />
-            <StatCard
-              icon={Cpu}
-              label="Saved Cases"
-              value={savedImagingCount}
-              tone="emerald"
-              to="/history"
-            />
-          </div>
-        </div>
-
-        <div className="xl:col-span-5">
-          <HeroBanner
-            title="AI-Powered Medical Imaging"
-            description="Five specialized neural classifiers running locally with side-by-side Class Activation Map attention heatmaps."
-            image="/assets/eir/hero-imaging.webp"
-            badge="5 Modalities · Local CPU/ONNX"
-            compact
-            className="h-full"
-          />
-        </div>
-      </section>
-
-      {/* Illustrated 5-Modality Selector */}
-      <section aria-label="Imaging modalities" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+      <section aria-label="Scan types" className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-5">
         {MODALITIES.map((mod) => {
           const Icon = mod.icon
           const modelCard = cards[mod.id]
@@ -232,35 +190,30 @@ export default function Imaging({ initialModality }: { initialModality?: Modalit
             <button
               key={mod.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => selectModality(mod.id)}
-              className={`group flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-all duration-150 ${
+              className={`group relative flex h-[132px] flex-col justify-end overflow-hidden rounded-2xl bg-[#0B0F24] p-3.5 text-left text-white transition duration-200 ${
                 isActive
-                  ? "border-[#5B52EC] bg-white shadow-[0_12px_28px_-12px_rgba(74,76,224,0.38)] ring-2 ring-[#7C5CFF]/25 dark:bg-[#171E47]"
-                  : "border-border/80 bg-white/80 hover:-translate-y-0.5 hover:border-[#B6BEFF] hover:bg-white dark:bg-[#121735]"
+                  ? "ring-[3px] ring-brand-to ring-offset-2 ring-offset-background"
+                  : "ring-1 ring-black/5 hover:-translate-y-0.5"
               }`}
             >
               <img
                 src={mod.image}
-                alt={mod.title}
-                className="h-16 w-16 shrink-0 rounded-xl object-cover shadow-xs"
+                alt=""
+                className={`absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105 ${isActive ? "" : "opacity-80"}`}
               />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
-                  <p className="font-display truncate text-sm font-bold text-foreground">{mod.title}</p>
-                </div>
-                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{mod.modalityLabel}</p>
-                <div className="mt-1.5 flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                    {modelCard ? `Acc ${percent(modelCard.metrics.accuracy)}` : "ONNX Ready"}
-                  </span>
-                  <ChevronRight
-                    className={`h-3.5 w-3.5 transition ${
-                      isActive ? "translate-x-0.5 text-primary" : "text-muted-foreground"
-                    }`}
-                  />
-                </div>
-              </div>
+              <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,15,36,0.05)_20%,rgba(17,20,66,0.92)_100%)]" />
+              {modelCard && (
+                <span className="absolute right-2.5 top-2.5 rounded-full bg-[#141A44]/75 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#D9D4FF] backdrop-blur-sm">
+                  {percent(modelCard.metrics.accuracy)}
+                </span>
+              )}
+              <span className="relative flex items-center gap-1.5 font-display text-sm font-bold">
+                <Icon className="h-4 w-4 shrink-0 text-[#C7C9FF]" />
+                {mod.title}
+              </span>
+              <span className="relative mt-0.5 text-[11.5px] text-[#CBD3FF]">{mod.modalityLabel}</span>
             </button>
           )
         })}
@@ -268,6 +221,7 @@ export default function Imaging({ initialModality }: { initialModality?: Modalit
 
       {/* Reusable Classifier Workbench for Selected Modality */}
       <ClassifierWorkbench
+        key={activeConfig.id}
         modelId={activeConfig.id}
         useFor={activeConfig.useFor}
         limits={activeConfig.limits}

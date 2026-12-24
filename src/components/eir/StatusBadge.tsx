@@ -4,16 +4,11 @@ import { cn } from "@/lib/utils"
 export type StatusTone = "normal" | "warning" | "critical" | "info" | "prototype"
 
 const styles: Record<StatusTone, string> = {
-  normal:
-    "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60",
-  warning:
-    "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60",
-  critical:
-    "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60",
-  info:
-    "bg-[#EEF0FF] text-[#2B31A8] border-[#D3D8FF] dark:bg-[#232A61]/70 dark:text-[#C7C9FF] dark:border-[#3A438A]",
-  prototype:
-    "bg-[#F4F1FF] text-[#5B3FD9] border-[#DCD3FF] dark:bg-[#2B205C]/70 dark:text-[#D5C9FF] dark:border-[#493796]",
+  normal: "bg-calm-soft text-calm-ink border-calm-line",
+  warning: "bg-attention-soft text-attention-ink border-attention-line",
+  critical: "bg-critical-soft text-critical-ink border-critical-line",
+  info: "bg-tint text-tint-ink border-tint-line",
+  prototype: "bg-muted text-muted-foreground border-border",
 }
 
 export function StatusBadge({
@@ -27,16 +22,13 @@ export function StatusBadge({
   dot?: boolean
   className?: string
 }) {
-  const dotColor =
-    tone === "normal"
-      ? "bg-emerald-500"
-      : tone === "warning"
-        ? "bg-amber-500"
-        : tone === "critical"
-          ? "bg-rose-500"
-          : tone === "prototype"
-            ? "bg-[#7C5CFF]"
-            : "bg-[#4A4CE0]"
+  const dotColor = {
+    normal: "bg-calm",
+    warning: "bg-attention",
+    critical: "bg-critical",
+    info: "bg-primary",
+    prototype: "bg-muted-foreground",
+  }[tone]
 
   return (
     <span

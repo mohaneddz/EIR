@@ -1,142 +1,99 @@
-![GAIA cover](screenshots/cover.avif)
+![EIR: medical imaging, risk scores, ECG and EEG in one desktop workspace](screenshots/cover.avif)
 
-<h1 style="font-family: Manrope, Inter, Arial, sans-serif; font-size: 36px; color: #4349DF; display: flex; align-items: center; gap: 12px; border-bottom: 3px solid #7C5CFF; padding-bottom: 10px;">
-  <img src="public/assets/eir/eir-app-icon.png" alt="EIR Icon" style="height: 54px; width: 54px; object-fit: contain; border-radius: 12px;">
-  EIR | Intelligence for Life
-</h1>
+# EIR
 
-**EIR** (formerly GAIA) is a local-first medical AI desktop workspace built with **Tauri 2 + React + TypeScript + Vite** and a **Python / Flask / ONNX Runtime** local inference server. Named after the Norse figure associated with healing, EIR unifies patient records, multi-modality medical image classification, cardiovascular risk scoring, physiological signal inspection, and a conversational clinical assistant inside one cohesive clinical interface.
+**EIR** is a desktop workspace for trying medical AI on your own computer. It reads scans, scores heart and stroke risk, shows ECG and EEG signals, and keeps patient records in a local database. It is built with Tauri 2, React and TypeScript, with a Python server running ONNX models. The name comes from the Norse figure associated with healing.
 
-> **Research Prototype Disclaimer:** EIR is an AI-assisted medical research and decision-support prototype. It is **not** a clinically validated autonomous diagnostic system and is not FDA-cleared, CE-marked, or HIPAA-certified.
+> **Research prototype.** EIR is not a medical device. It is not clinically validated, FDA-cleared, CE-marked or HIPAA-certified. Do not use it to diagnose anyone.
 
 ---
 
-## Tech Stack
+## Tech Used
 
-![Tauri](https://img.shields.io/badge/Tauri_2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)
-![React](https://img.shields.io/badge/React_18-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite_6-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-000000?style=for-the-badge&logo=flask)
-![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-005CED?style=for-the-badge&logo=onnx&logoColor=white)
-
----
-
-## Application Architecture
-
-```text
-React + Tauri 2 Workspace (Vite, port 1420)      Flask Local Server (server/, port 5600)
-  Dashboard (/) ────────────────────────────────► GET  /api/stats, /api/analyses, /api/patients
-  Patient Management (/patients) ───────────────► CRUD /api/patients, /api/analyses (SQLite)
-  Signal Analysis (/signals) ───────────────────► GET  /api/ecg, /api/eeg (synthetic + CSV viewer)
-  Medical Imaging (/imaging) ───────────────────► POST /api/models/<id>/predict (ONNX + CAM)
-  Risk Prediction (/risk) ──────────────────────► POST /api/risk/<id>/predict (logistic log-odds)
-  EIR Assistant (/assistant) ───────────────────► POST /api/chat (Groq proxy w/ optional context)
-  Model Registry (/models) ─────────────────────► GET  /api/models, /api/risk (cards & matrices)
-  Reports & History (/history) ─────────────────► GET/DELETE /api/analyses
-  Settings (/settings) ─────────────────────────► Local profile, appearance, server health, JSON export
-```
-
-### Directory Layout
-
-```text
-src/
-  components/eir/       EIR design-system primitives (AppShell, EirLogo, HeroBanner, StatCard, StatusBadge, CommandPalette)
-  components/vision/    Shared ClassifierWorkbench (upload, side-by-side CAM heatmap, metrics) & ConfusionMatrix
-  components/risk/      Shared RiskCalculator (arc gauge, log-odds factor decomposition, calibration plot)
-  components/records/   PatientForm, AnalysisList, SaveAnalysis
-  context/              EirContext (persisted clinician profile, Light/Dark/System theme, accent, density, live server health)
-  routes/               Home, Patients, Signals, Imaging, Risk, Chat (EIR Assistant), Models, History, Settings
-  lib/                  Typed API clients for vision, risk, signals, and SQLite records
-public/assets/eir/      Optimized WebP anatomical & specialty illustrations + EIR SVG/PNG brand marks
-server/                 Flask API, ONNX inference, logistic risk scoring, synthetic ECG/EEG generators, SQLite store, pytest suite
-server/models/          5 trained MobileNetV3-Small ONNX models + model cards + held-out test samples + 2 JSON risk models
-src-tauri/              Tauri v2 desktop shell, custom frameless window controls, EIR icons
-```
+![Tauri](https://img.shields.io/badge/Tauri_2-4349DF?style=for-the-badge&logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-2B31A8?style=for-the-badge&logo=rust&logoColor=white)
+![React](https://img.shields.io/badge/React_18-7C5CFF?style=for-the-badge&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5B52EC?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-4DA8FF?style=for-the-badge&logo=tailwindcss&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite_6-8B3DFF?style=for-the-badge&logo=vite&logoColor=white)
+![Python](https://img.shields.io/badge/Python-1F5FB8?style=for-the-badge&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-0B0F24?style=for-the-badge&logo=flask&logoColor=white)
+![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-C7C9FF?style=for-the-badge&logo=onnx&logoColor=black)
+![SQLite](https://img.shields.io/badge/SQLite-6426C9?style=for-the-badge&logo=sqlite&logoColor=white)
 
 ---
 
-## Visual Identity & Illustration Library
+## Screenshots
 
-- **Theme:** Light mode primary (`Ivory #F6F8FF`, `Lilac #C7C9FF`, frosted translucent surfaces) with dark deep-indigo (`Abyss #0B0F24`, `Indigo #2B31A8`, `Violet #7C5CFF`, `Azure #4DA8FF`) reserved for illustrated hero banners and feature portals; optional Dark & System themes in Settings.
-- **Typography:** `Manrope` for display headings, metrics, and brand wordmark + `Inter` for clinical UI copy and tables.
-- **Bespoke Assets (`public/assets/eir/`):** 14 optimized WebP illustrations (`hero-anatomy-heart`, `hero-signals`, `hero-imaging`, `hero-models`, `hero-settings`, `card-ecg`, `card-eeg`, `card-lungs`, `card-assistant-wave`, `modality-mri`, `modality-xray`, `modality-ultrasound`, `modality-blood`, `modality-skin`), vector `eir-logo.svg`, and full Tauri desktop icon bundle in `src-tauri/icons/`.
+| Dashboard | Imaging with attention heatmap | Signal studio |
+| --- | --- | --- |
+| <img src="docs/screenshots/dashboard.webp" alt="Dashboard with patient counts, flagged cases and activity" width="260" /> | <img src="docs/screenshots/imaging.webp" alt="Brain MRI prediction beside a heatmap of where the model looked" width="260" /> | <img src="docs/screenshots/signals.webp" alt="ECG and EEG traces on a dark monitor" width="260" /> |
 
----
+| Risk prediction | Patient records | All EEG channels |
+| --- | --- | --- |
+| <img src="docs/screenshots/risk.webp" alt="Heart disease risk with the inputs that moved the score" width="260" /> | <img src="docs/screenshots/patients.webp" alt="Patient directory with notes and saved results" width="260" /> | <img src="docs/screenshots/signalsAllChannels.webp" alt="Twelve EEG channels stacked on the monitor" width="260" /> |
 
-## Implemented Models & Honest Evaluation Metrics
+| Model registry | Assistant | Dark theme |
+| --- | --- | --- |
+| <img src="docs/screenshots/models.webp" alt="Table of seven local models with test results" width="260" /> | <img src="docs/screenshots/assistant.webp" alt="Assistant start screen with suggested prompts" width="260" /> | <img src="docs/screenshots/dashboardDark.webp" alt="Dashboard in the dark theme" width="260" /> |
 
-### Imaging Classifiers (MobileNetV3-Small, ONNX + Exact CAM)
+## Features
 
-Each classifier runs locally via `onnxruntime` (~3.7 MB per model) with a global-average-pool linear head producing exact Class Activation Maps (CAM) as spatial **model attention attribution** visualizations (not confirmed lesion segmentation).
+- **Imaging:** classifies brain MRI, chest X-ray, breast ultrasound, blood cells and skin lesions, with a heatmap of where the model looked.
+- **Risk:** scores heart disease and stroke, and shows how much each input raised or lowered the result.
+- **Signals:** draws nine ECG leads and twelve EEG channels, measures heart rate and brainwave bands, and opens CSV or TXT recordings.
+- **Patients:** records, notes and saved results in SQLite, with flagged cases surfaced on the dashboard.
+- **Reports:** printable summaries for a scan, a risk score or a whole patient, saved as PDF from the print dialog.
+- **Assistant:** answers clinical questions through Groq, with a patient's notes and results attached if you link one.
+- **Model registry:** test metrics, confusion matrices, calibration plots and dataset sources for every model.
+- **Everywhere:** `Ctrl+K` search, light and dark themes, three accent colors.
 
-| Modality | Dataset | Classes | Test Images | Accuracy | Balanced Acc. | ROC AUC |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Brain MRI** | Brain Tumor Classification (MRI) | 4 | 394 | 83.5% | 83.8% | 0.951 |
-| **Chest X-ray** | PneumoniaMNIST (128 px) | 2 | 624 | 93.8% | 91.8% | 0.990 |
-| **Breast Ultrasound** | BreastMNIST (128 px) | 2 | 156 | 87.8% | 83.4% | 0.897 |
-| **Blood Cell** | BloodMNIST (28 px) | 8 | 3,421 | 97.7% | 97.6% | 0.998 |
-| **Skin Lesion** | DermaMNIST (64 px, HAM10000) | 7 | 2,005 | 82.2% | 77.3% | 0.936 |
+## Model results
 
-All metrics are measured on each dataset's held-out test split. Known per-class caveats (e.g., Brain MRI glioma recall 36% on the separately collected test folder, paediatric-only chest X-ray training cohort, HAM10000 melanoma recall 66%, 28 px blood cell resolution) are documented directly in each modality's **Use & Limits** tab.
+Measured on held-out test data.
 
-### Risk Prediction Models (L2-Regularized Logistic Regression)
+| Imaging model | Dataset | Test images | Accuracy | Balanced acc. | ROC AUC |
+| --- | --- | --- | --- | --- | --- |
+| Brain MRI, 4 classes | Brain Tumor Classification (MRI) | 394 | 83.5% | 83.8% | 0.951 |
+| Chest X-ray, 2 classes | PneumoniaMNIST | 624 | 93.8% | 91.8% | 0.990 |
+| Breast ultrasound, 2 classes | BreastMNIST | 156 | 87.8% | 83.4% | 0.897 |
+| Blood cell, 8 classes | BloodMNIST | 3,421 | 97.7% | 97.6% | 0.998 |
+| Skin lesion, 7 classes | DermaMNIST (HAM10000) | 2,005 | 82.2% | 77.3% | 0.936 |
 
-| Model | Dataset | Inputs | Test Patients | ROC AUC | Brier | Sensitivity / Specificity |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Heart Disease Risk** | Heart Failure Prediction (918 patients) | 11 | 184 | 0.948 | 0.098 | 87% / 85% at 43.0% |
-| **Stroke Risk** | Stroke Prediction Dataset (5,110 records) | 7 | 1,022 | 0.800 | 0.043 | 66% / 75% at 5.5% |
+| Risk model | Test patients | ROC AUC | Brier | Sensitivity / specificity |
+| --- | --- | --- | --- | --- |
+| Heart disease | 184 | 0.948 | 0.098 | 87% / 85% |
+| Stroke | 1,022 | 0.800 | 0.043 | 66% / 75% |
 
-Both models run directly from exported JSON coefficients without scikit-learn and report exact per-feature log-odds contributions relative to the dataset average patient, alongside held-out calibration scatter plots.
+Weak spots matter as much as averages: the brain model finds only 36% of gliomas in the test set, and the skin model 66% of melanomas. Each tool lists its own limits under **Use and limits**.
 
-### Signals, Records, and EIR Assistant
+## Setup
 
-- **Signal Analysis (`/signals`):** Streams 9-lead synthetic ECG and 12-channel synthetic EEG windows from `/api/ecg` & `/api/eeg` with interactive generator parameters (`hr`, `hrv`, `duration`), measured R-peak vitals (`heartRate`, `rrMeanMs`, `rrStdMs`, `beatCount`), Hann-windowed FFT spectral band powers (Delta-Gamma), session snapshots, and an in-browser CSV/TXT waveform inspector, clearly badged as synthetic rather than clinical diagnosis.
-- **Patients & History (`/patients`, `/history`):** Stored locally in SQLite (`server/data/eir.sqlite3` or existing `gaia.sqlite3`; override with `EIR_DB` / `GAIA_DB`). Server-side summary derivation and attention flagging.
-- **EIR Assistant (`/assistant`):** Server-side Groq chat proxy (`POST /api/chat`) supporting optional linked patient demographics, notes, and saved analysis results as context.
-
----
-
-## Remaining Limitations
-
-- **Server lifecycle:** The Tauri shell does not spawn the Python Flask process automatically; run `python server/app.py` alongside `pnpm dev` / `pnpm start`.
-- **Synthetic signals:** `/api/ecg` and `/api/eeg` use synthetic generators (adapted from AI4health); hardware bedside monitor streaming is not implemented.
-- **Clinical connectors:** EHR/FHIR and PACS/DICOM integrations shown in Settings are roadmap placeholders and explicitly badged as *Planned*.
-- **Regulatory scope:** Not validated for autonomous clinical diagnosis or PHI storage without institutional controls.
-
----
-
-## Getting Started
-
-### 1. Start the Local Inference Server
-
-```bash
-cd server
-python -m venv .venv
-source .venv/Scripts/activate   # Windows Git Bash (.venv/bin/activate on macOS/Linux)
-pip install -r requirements.txt
-python app.py                   # listens on http://127.0.0.1:5600
-```
-
-To enable **EIR Assistant**, add a Groq key to `server/.env`:
-
-```env
-GROQ_API_KEY=your-key
-```
-
-### 2. Start the EIR Frontend / Desktop App
+You need Node.js with pnpm, Rust, and Python 3.10 to 3.13.
 
 ```bash
 pnpm install
-pnpm dev          # web preview at http://localhost:1420
-pnpm start        # Tauri desktop app (pnpm tauri dev)
+python -m venv server/.venv
+server/.venv/Scripts/pip install -r server/requirements.txt   # server/.venv/bin/pip on macOS and Linux
+pnpm start                                                    # desktop app, starts the Python server for you
 ```
 
-### 3. Run Verification Checks
+For the browser version, run `python server/app.py` and `pnpm dev`, then open http://localhost:1420.
+
+The assistant needs a [Groq](https://console.groq.com) key: copy `server/.env.example` to `server/.env` and fill in `GROQ_API_KEY`. In an installed copy, **Settings > Server** shows where that file goes.
 
 ```bash
-pnpm build                      # TypeScript + Vite production build
-cd server && python -m pytest   # 85 backend API & model tests
+cd server && python -m pytest    # server tests
+pnpm build                       # type check and production bundle
+pip install pyinstaller          # once, then:
+pnpm package                     # installer that needs no Python
 ```
+
+## Known limitations
+
+- ECG and EEG traces are simulated. Bedside monitors and EDF or WFDB files are not supported.
+- The server always uses port 5600, so it cannot start while another program holds that port.
+- Assistant messages, and any patient details you attach, are sent to Groq. Everything else stays on the computer.
+- The installer has only been built and run on Windows.
+
+*Planned:* EDF and WFDB import, and FHIR and DICOM connections. See the [roadmap](docs/ROADMAP.md).

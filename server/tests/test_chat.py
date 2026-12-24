@@ -53,7 +53,9 @@ def test_missing_key_returns_503(client, monkeypatch):
     response = ask(client)
     assert response.status_code == 503
     assert "GROQ_API_KEY" in response.get_json()["error"]
-    assert client.get("/api/health").get_json()["chat"] is False
+    health = client.get("/api/health").get_json()
+    assert health["chat"] is False
+    assert health["settingsFile"].endswith(".env")
 
 
 @pytest.mark.parametrize("body", [

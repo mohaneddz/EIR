@@ -6,16 +6,15 @@ import json
 from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
 from PIL import Image
 
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 SAMPLES_DIR = MODELS_DIR / "samples"
 HEATMAP_SIZE = 320
 
-# Inferno anchor colours, low to high activation.
-INFERNO = np.array([
-    [0, 0, 4], [87, 16, 110], [188, 55, 84], [249, 142, 9], [252, 255, 164],
+# EIR heat ramp, low to high activation. Lightness rises steadily so it also reads in greyscale.
+HEAT_RAMP = np.array([
+    [11, 15, 36], [67, 48, 190], [139, 92, 255], [140, 196, 255], [240, 246, 255],
 ], dtype=np.float32)
 
 
@@ -24,11 +23,11 @@ class UnknownModel(KeyError):
 
 
 def colorize(values):
-    """Map values in [0, 1] (H×W) to RGB with the inferno anchors."""
-    position = values * (len(INFERNO) - 1)
-    low = np.floor(position).astype(int).clip(0, len(INFERNO) - 2)
+    """Map values in [0, 1] (H×W) to RGB along the EIR heat ramp."""
+    position = values * (len(HEAT_RAMP) - 1)
+    low = np.floor(position).astype(int).clip(0, len(HEAT_RAMP) - 2)
     weight = (position - low)[..., None]
-    return INFERNO[low] * (1 - weight) + INFERNO[low + 1] * weight
+    return HEAT_RAMP[low] * (1 - weight) + HEAT_RAMP[low + 1] * weight
 
 
 def to_data_url(image: Image.Image):
@@ -49,7 +48,9 @@ class VisionModel:
     @property
     def session(self):
         if self._session is None:
-            self._session = ort.InferenceSession(str(MODELS_DIR / f"{self.id}.onnx"), providers=["CPUExecutionProvider"])
+            # Loaded on the first scan so the rest of the app never waits for it.
+            import onnxruntime
+            self._session = onnxruntime.InferenceSession(str(MODELS_DIR / f"{self.id}.onnx"), providers=["CPUExecutionProvider"])
         return self._session
 
     def predict(self, image: Image.Image):

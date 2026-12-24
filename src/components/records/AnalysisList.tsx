@@ -34,7 +34,7 @@ export default function AnalysisList({ analyses, showPatient = false, onDelete, 
               className="h-12 w-12 shrink-0 rounded-xl border border-border object-cover shadow-2xs"
             />
           ) : (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#DCE0FA] bg-[#F2F4FF] text-primary dark:border-[#2C366C] dark:bg-[#19204A]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-tint-line bg-tint text-primary">
               {analysis.kind === "risk" ? <Calculator className="h-5 w-5" /> : <ScanSearch className="h-5 w-5" />}
             </div>
           )}
@@ -86,7 +86,7 @@ export default function AnalysisList({ analyses, showPatient = false, onDelete, 
               onClick={() => onDelete(analysis)}
               title="Delete this analysis"
               aria-label="Delete analysis"
-              className="rounded-lg p-2 text-muted-foreground opacity-70 transition hover:bg-rose-50 hover:text-rose-600 hover:opacity-100 dark:hover:bg-rose-950/50"
+              className="rounded-lg p-2 text-muted-foreground opacity-70 transition hover:bg-critical-soft hover:text-critical-ink hover:opacity-100"
             >
               <Trash2 className="h-4 w-4" />
             </button>

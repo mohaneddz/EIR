@@ -1,4 +1,4 @@
-"""Train one GAIA vision model and export it for the server.
+"""Train one EIR vision model and export it for the server.
 
     python -m ml.train pneumonia          (run from server/)
 

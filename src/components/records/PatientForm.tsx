@@ -45,9 +45,9 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onCancel }
   return (
     <form
       onSubmit={submit}
-      className="space-y-3.5 rounded-2xl border border-[#DCE0FA] bg-[#F5F7FF] p-4 dark:border-[#2C366B] dark:bg-[#141A3B]"
+      className="space-y-3.5 rounded-2xl border border-tint-line bg-tint p-4"
     >
-      <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <label className="block text-xs font-semibold text-muted-foreground">
         Full Name
         <Input
           value={name}
@@ -55,22 +55,22 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onCancel }
           required
           maxLength={120}
           placeholder="e.g. Nadia Benali"
-          className="mt-1.5 rounded-xl bg-white dark:bg-[#0D132B]"
+          className="mt-1.5 rounded-xl bg-field"
         />
       </label>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <label className="block text-xs font-semibold text-muted-foreground">
           MRN / ID
           <Input
             value={mrn}
             onChange={(e) => setMrn(e.target.value)}
             maxLength={40}
             placeholder="EIR-10042"
-            className="mt-1.5 rounded-xl bg-white dark:bg-[#0D132B]"
+            className="mt-1.5 rounded-xl bg-field"
           />
         </label>
-        <label className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <label className="block text-xs font-semibold text-muted-foreground">
           Birth Year
           <Input
             type="number"
@@ -79,13 +79,13 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onCancel }
             value={birthYear}
             onChange={(e) => setBirthYear(e.target.value)}
             placeholder="1974"
-            className="mt-1.5 rounded-xl bg-white dark:bg-[#0D132B]"
+            className="mt-1.5 rounded-xl bg-field"
           />
         </label>
       </div>
 
       <div>
-        <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sex</span>
+        <span className="block text-xs font-semibold text-muted-foreground">Sex</span>
         <div className="mt-1.5 flex gap-2">
           {sexOptions.map((option) => (
             <button
@@ -95,7 +95,7 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onCancel }
               className={`rounded-full border px-3.5 py-1 text-xs font-medium transition ${
                 sex === option.value
                   ? "eir-nav-active border-transparent"
-                  : "border-border bg-white text-foreground hover:border-primary/50 dark:bg-[#0D132B]"
+                  : "border-border bg-field text-foreground hover:border-primary/50"
               }`}
             >
               {option.label}
@@ -104,7 +104,7 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onCancel }
         </div>
       </div>
 
-      {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+      {error && <p className="text-xs font-medium text-critical-ink">{error}</p>}
 
       <div className="flex justify-end gap-2 pt-1">
         <button

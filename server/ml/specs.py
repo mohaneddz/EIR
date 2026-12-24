@@ -1,4 +1,4 @@
-"""What each GAIA vision model is trained on and how it is described in the UI."""
+"""What each EIR vision model is trained on and how it is described in the UI."""
 
 from dataclasses import dataclass, field
 

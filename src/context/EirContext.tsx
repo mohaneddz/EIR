@@ -24,8 +24,13 @@ export type AppearancePrefs = {
 export type ServerStatus = {
   online: boolean | null
   chatEnabled: boolean
+  settingsFile: string
   checkedAt: number | null
+  everOnline: boolean
 }
+
+const ONLINE_POLL_MS = 30000
+const OFFLINE_POLL_MS = 2000
 
 const DEFAULT_PROFILE: ClinicianProfile = {
   name: "Dr. M. Karim",
@@ -62,11 +67,12 @@ function loadStored<T>(key: string, fallback: T): T {
 type EirContextValue = {
   profile: ClinicianProfile
   updateProfile: (next: Partial<ClinicianProfile>) => void
-  resetProfile: () => void
+  resetProfile: () => ClinicianProfile
   prefs: AppearancePrefs
   updatePrefs: (next: Partial<AppearancePrefs>) => void
+  isDark: boolean
   server: ServerStatus
-  refreshServer: () => Promise<void>
+  refreshServer: () => Promise<boolean>
   flaggedAlerts: Analysis[]
   refreshAlerts: () => Promise<void>
   commandOpen: boolean
@@ -78,9 +84,10 @@ const EirContext = createContext<EirContextValue | null>(null)
 export function EirProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ClinicianProfile>(() => loadStored(PROFILE_KEY, DEFAULT_PROFILE))
   const [prefs, setPrefs] = useState<AppearancePrefs>(() => loadStored(PREFS_KEY, DEFAULT_PREFS))
-  const [server, setServer] = useState<ServerStatus>({ online: null, chatEnabled: false, checkedAt: null })
+  const [server, setServer] = useState<ServerStatus>({ online: null, chatEnabled: false, settingsFile: "server/.env", checkedAt: null, everOnline: false })
   const [flaggedAlerts, setFlaggedAlerts] = useState<Analysis[]>([])
   const [commandOpen, setCommandOpen] = useState(false)
+  const [isDark, setIsDark] = useState(false)
 
   // Apply theme, accent, and density attributes to document root
   useEffect(() => {
@@ -90,6 +97,7 @@ export function EirProvider({ children }: { children: ReactNode }) {
     const applyTheme = () => {
       const dark = prefs.theme === "dark" || (prefs.theme === "system" && media.matches)
       root.classList.toggle("dark", dark)
+      setIsDark(dark)
     }
 
     applyTheme()
@@ -118,6 +126,7 @@ export function EirProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore
     }
+    return DEFAULT_PROFILE
   }, [])
 
   const updatePrefs = useCallback((next: Partial<AppearancePrefs>) => {
@@ -144,17 +153,27 @@ export function EirProvider({ children }: { children: ReactNode }) {
   const refreshServer = useCallback(async () => {
     try {
       const health = await fetchHealth()
-      setServer({ online: health.status === "ok", chatEnabled: Boolean(health.chat), checkedAt: Date.now() })
+      setServer({ online: health.status === "ok", chatEnabled: Boolean(health.chat), settingsFile: health.settingsFile, checkedAt: Date.now(), everOnline: true })
       refreshAlerts()
+      return true
     } catch {
-      setServer({ online: false, chatEnabled: false, checkedAt: Date.now() })
+      setServer((prev) => ({ ...prev, online: false, chatEnabled: false, checkedAt: Date.now() }))
+      return false
     }
   }, [refreshAlerts])
 
   useEffect(() => {
-    refreshServer()
-    const timer = setInterval(refreshServer, 30000)
-    return () => clearInterval(timer)
+    let timer: ReturnType<typeof setTimeout>
+    let active = true
+    const poll = async () => {
+      const online = await refreshServer()
+      if (active) timer = setTimeout(poll, online ? ONLINE_POLL_MS : OFFLINE_POLL_MS)
+    }
+    poll()
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
   }, [refreshServer])
 
   // Global Ctrl+K shortcut for command palette
@@ -177,6 +196,7 @@ export function EirProvider({ children }: { children: ReactNode }) {
         resetProfile,
         prefs,
         updatePrefs,
+        isDark,
         server,
         refreshServer,
         flaggedAlerts,

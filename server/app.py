@@ -5,7 +5,9 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_file
 from PIL import Image, UnidentifiedImageError
 
-load_dotenv(Path(__file__).with_name(".env"))
+# The packaged app keeps its settings and database in EIR_HOME, outside the install folder.
+ENV_FILE = Path(os.environ["EIR_HOME"]) / ".env" if os.environ.get("EIR_HOME") else Path(__file__).with_name(".env")
+load_dotenv(ENV_FILE)
 
 import risk
 from chat import ChatUnavailable, chat_enabled, complete
@@ -100,7 +102,7 @@ def rows(times, names, values):
 
 @app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "chat": chat_enabled()})
+    return jsonify({"status": "ok", "chat": chat_enabled(), "settingsFile": str(ENV_FILE)})
 
 
 @app.get("/api/ecg")
@@ -219,5 +221,5 @@ def risk_predict(model_id):
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("EIR_SIGNAL_PORT") or os.environ.get("GAIA_SIGNAL_PORT") or 5600)
+    port = int(os.environ.get("EIR_PORT") or 5600)
     app.run(host="127.0.0.1", port=port, debug=os.environ.get("FLASK_DEBUG") == "1")

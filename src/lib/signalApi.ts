@@ -65,7 +65,7 @@ export const fetchEcg = (signal?: AbortSignal, params?: EcgParams) =>
 export const fetchEeg = (signal?: AbortSignal, params?: EegParams) =>
   requestJson<EegWindow>(`/api/eeg${toQuery(params)}`, { signal })
 
-export const fetchHealth = () => requestJson<{ status: string; chat: boolean }>("/api/health")
+export const fetchHealth = () => requestJson<{ status: string; chat: boolean; settingsFile: string }>("/api/health")
 
 export const sendChat = async (messages: ChatTurn[], addedFeatures: string[]) =>
   (await sendJson<{ reply: string }>("/api/chat", "POST", { messages, addedFeatures })).reply

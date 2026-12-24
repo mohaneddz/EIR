@@ -45,7 +45,7 @@ def describe_risk(model_id, inputs):
     except risk.InvalidInputs as error:
         raise store.Invalid(str(error))
     flagged = result["aboveThreshold"]
-    summary = f"{result['probability']:.1%} risk, {'above' if flagged else 'below'} the {card['metrics']['threshold']:.0%} threshold"
+    summary = f"{result['probability']:.1%} risk, {'above' if flagged else 'below'} the {card['metrics']['threshold']:.1%} threshold"
     return card["title"], summary, flagged, {**result, "inputs": inputs}
 
 

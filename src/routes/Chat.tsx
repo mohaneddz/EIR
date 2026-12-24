@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import ReactMarkdown from "react-markdown"
 import {
-  AlertTriangle,
   Check,
   Copy,
   FileText,
@@ -17,8 +16,9 @@ import {
 } from "lucide-react"
 
 import { EirLogo } from "@/components/eir/EirLogo"
-import { PageHeader } from "@/components/eir/PageHeader"
+import { Notice } from "@/components/eir/Notice"
 import { StatusBadge } from "@/components/eir/StatusBadge"
+import { useEir } from "@/context/EirContext"
 import { getCookie } from "@/lib/cookies"
 import { ageOf, formatDate, listAnalyses, listPatients, type Analysis, type Patient } from "@/lib/recordsApi"
 import { fetchHealth, sendChat } from "@/lib/signalApi"
@@ -90,9 +90,10 @@ function loadSavedMessages(): Message[] {
 }
 
 export default function Chat() {
+  const { server } = useEir()
   const [searchParams] = useSearchParams()
   const [messages, setMessages] = useState<Message[]>(loadSavedMessages)
-  const [input, setInput] = useState(() => searchParams.get("prompt") ?? "")
+  const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [chatStatus, setChatStatus] = useState<"checking" | "ready" | "noKey" | "offline">("checking")
   const [showContext, setShowContext] = useState(true)
@@ -105,6 +106,16 @@ export default function Chat() {
   const [attachedIds, setAttachedIds] = useState<number[]>([])
 
   const bottomRef = useRef<HTMLDivElement>(null)
+  const requestedPrompt = searchParams.get("prompt")
+  const requestedPatient = searchParams.get("patient")
+
+  useEffect(() => {
+    if (requestedPrompt) setInput(requestedPrompt)
+  }, [requestedPrompt])
+
+  useEffect(() => {
+    if (requestedPatient) setPatientId(requestedPatient)
+  }, [requestedPatient])
 
   useEffect(() => {
     fetchHealth()
@@ -131,7 +142,7 @@ export default function Chat() {
   }, [patientId])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" })
+    if (messages.length > 0) bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
   }, [messages, loading])
 
   useEffect(() => {
@@ -208,9 +219,13 @@ export default function Chat() {
   }
 
   const copyText = (id: string, content: string) => {
-    navigator.clipboard?.writeText(content).catch(() => {})
-    setCopiedId(id)
-    setTimeout(() => setCopiedId(null), 1800)
+    navigator.clipboard
+      .writeText(content)
+      .then(() => {
+        setCopiedId(id)
+        setTimeout(() => setCopiedId(null), 1800)
+      })
+      .catch(() => {})
   }
 
   const toggleAttached = (id: number) => {
@@ -219,64 +234,63 @@ export default function Chat() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Header Row */}
-      <PageHeader
-        title="EIR"
-        accentTitle="Assistant"
-        subtitle="Ask clinical questions, interpret saved model outputs, and structure documentation with optional patient context."
-        actions={
-          <div className="flex items-center gap-2">
-            <StatusBadge
-              tone={chatStatus === "ready" ? "normal" : chatStatus === "checking" ? "info" : "warning"}
-              dot
-            >
-              {chatStatus === "ready"
-                ? "Assistant Ready"
-                : chatStatus === "checking"
-                  ? "Checking..."
-                  : chatStatus === "noKey"
-                    ? "GROQ_API_KEY Needed"
-                    : "Server Offline"}
-            </StatusBadge>
-            {messages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setMessages([])}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-secondary hover:text-foreground dark:bg-[#141A3B]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> New Chat
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowContext((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-secondary dark:bg-[#141A3B]"
-            >
-              {showContext ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-              Context
-            </button>
-          </div>
-        }
-      />
 
       {(chatStatus === "noKey" || chatStatus === "offline") && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>
-            {chatStatus === "noKey"
-              ? "Conversational assistant is currently disabled: set GROQ_API_KEY in server/.env and restart python server/app.py."
-              : "The EIR local server is not reachable. Start it with `python server/app.py` to enable EIR Assistant."}
-          </span>
-        </div>
+        <Notice tone="attention">
+          {chatStatus === "noKey"
+            ? `The assistant needs a Groq API key. Add a line GROQ_API_KEY=your-key to ${server.settingsFile}, then restart EIR.`
+            : "The EIR server is not reachable, so the assistant is offline."}
+        </Notice>
       )}
 
       {/* Main Conversational Workspace + Optional Context Sidebar */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         <div
-          className={`eir-card flex min-h-[620px] flex-col overflow-hidden ${
+          className={`eir-card flex h-[calc(100vh-7rem)] min-h-[520px] flex-col overflow-hidden ${
             showContext ? "xl:col-span-8" : "xl:col-span-12"
           }`}
         >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
+            <div className="flex items-center gap-3">
+              <EirLogo size={28} showWordmark={false} />
+              <div>
+                <h1 className="font-display text-base font-extrabold leading-tight text-foreground">EIR Assistant</h1>
+                <p className="text-[11.5px] text-muted-foreground">Messages go to Groq. Everything else stays on this computer.</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <StatusBadge
+                tone={chatStatus === "ready" ? "normal" : chatStatus === "checking" ? "info" : "warning"}
+                dot
+              >
+                {chatStatus === "ready"
+                  ? "Ready"
+                  : chatStatus === "checking"
+                    ? "Checking..."
+                    : chatStatus === "noKey"
+                      ? "Needs a Groq key"
+                      : "Server Offline"}
+              </StatusBadge>
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMessages([])}
+                  className="inline-flex items-center gap-1.5 eir-outline-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> New Chat
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowContext((v) => !v)}
+                className="inline-flex items-center gap-1.5 eir-outline-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-foreground"
+              >
+                {showContext ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+                Context
+              </button>
+            </div>
+          </div>
+
           {/* Messages Scroll Area */}
           <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
             {messages.length === 0 ? (
@@ -296,18 +310,17 @@ export default function Chat() {
                     }}
                   />
                   <div className="relative z-10 max-w-lg space-y-2">
-                    <EirLogo size={30} inverted showTagline />
-                    <h2 className="font-display pt-1 text-xl font-bold text-white">Your Clinical AI Assistant</h2>
+                    <h2 className="font-display text-2xl font-extrabold text-white">What do you want to work through?</h2>
                     <p className="text-xs leading-relaxed text-[#CBD3FF]">
-                      Ask medical questions, explore model results, or attach a patient&apos;s saved imaging and risk records from the Context panel.
+                      Ask a clinical question, or link a patient so EIR can use their notes and saved results.
                     </p>
                   </div>
                 </div>
 
                 {/* Suggested Prompt Cards */}
                 <div className="space-y-2.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Try a suggested prompt
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Start with one of these
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {SUGGESTED_PROMPTS.map((item) => {
@@ -323,9 +336,9 @@ export default function Chat() {
                               setInput(item.prompt)
                             }
                           }}
-                          className="group flex items-start gap-3 rounded-2xl border border-border bg-white/85 p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-[#F5F6FF] dark:bg-[#141A3B]"
+                          className="group flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-tint"
                         >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF0FF] text-primary dark:bg-[#232A61]">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tint text-primary">
                             <Icon className="h-4 w-4" />
                           </span>
                           <div className="min-w-0">
@@ -347,7 +360,7 @@ export default function Chat() {
                   className={`flex gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                 >
                   {msg.role === "assistant" && (
-                    <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#DCE0FA] bg-white shadow-2xs dark:border-[#2C366B] dark:bg-[#141A3B]">
+                    <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-tint-line bg-surface shadow-2xs">
                       <EirLogo size={20} showWordmark={false} />
                     </div>
                   )}
@@ -357,8 +370,8 @@ export default function Chat() {
                       msg.role === "user"
                         ? "eir-nav-active rounded-tr-sm"
                         : msg.failed
-                          ? "border border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200"
-                          : "border border-border bg-white/95 text-foreground dark:bg-[#141A3B]"
+                          ? "border border-critical-line bg-critical-soft text-critical-ink"
+                          : "border border-border bg-surface text-foreground"
                     }`}
                   >
                     {msg.role === "assistant" ? (
@@ -393,13 +406,13 @@ export default function Chat() {
 
             {loading && (
               <div className="flex items-start gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#DCE0FA] bg-white dark:border-[#2C366B] dark:bg-[#141A3B]">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-tint-line bg-surface">
                   <EirLogo size={20} showWordmark={false} />
                 </div>
-                <div className="flex items-center gap-1.5 rounded-2xl border border-border bg-white px-4 py-3 dark:bg-[#141A3B]">
-                  <span className="h-2 w-2 rounded-full bg-[#4349DF] animate-bounce" style={{ animationDelay: "0ms" }} />
-                  <span className="h-2 w-2 rounded-full bg-[#7C5CFF] animate-bounce" style={{ animationDelay: "140ms" }} />
-                  <span className="h-2 w-2 rounded-full bg-[#4DA8FF] animate-bounce" style={{ animationDelay: "280ms" }} />
+                <div className="flex items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 py-3">
+                  <span className="h-2 w-2 rounded-full bg-brand-from animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="h-2 w-2 rounded-full bg-brand-to animate-bounce" style={{ animationDelay: "140ms" }} />
+                  <span className="h-2 w-2 rounded-full bg-calm animate-bounce" style={{ animationDelay: "280ms" }} />
                 </div>
               </div>
             )}
@@ -407,7 +420,7 @@ export default function Chat() {
           </div>
 
           {/* Composer */}
-          <div className="border-t border-border/80 bg-white/75 p-3.5 backdrop-blur-sm dark:bg-[#0E1430]/90 sm:px-5">
+          <div className="border-t border-border/80 bg-surface p-3.5 backdrop-blur-sm sm:px-5">
             {contextStrings.length > 0 && (
               <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] text-primary">
                 <Sparkles className="h-3 w-3" />
@@ -431,9 +444,9 @@ export default function Chat() {
                 placeholder={
                   chatStatus === "ready"
                     ? "Ask a clinical question, interpret a result, or request guidance..."
-                    : "Configure GROQ_API_KEY in server/.env to chat with EIR..."
+                    : "Add a Groq key to chat with EIR..."
                 }
-                className="flex-1 rounded-xl border border-input bg-white px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20 dark:bg-[#141A3B]"
+                className="flex-1 rounded-xl border border-input bg-surface px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
               />
               <button
                 type="button"
@@ -458,7 +471,7 @@ export default function Chat() {
             <div className="eir-card p-5 space-y-3.5">
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                  <UserRound className="h-4 w-4 text-primary" /> Patient Context
+                  <UserRound className="h-4 w-4 text-primary" /> Patient context
                 </h3>
                 {selectedPatient && <StatusBadge tone="info">Linked</StatusBadge>}
               </div>
@@ -466,7 +479,7 @@ export default function Chat() {
               <select
                 value={patientId}
                 onChange={(e) => setPatientId(e.target.value)}
-                className="w-full rounded-xl border border-input bg-white px-3 py-2 text-xs font-medium text-foreground dark:bg-[#0D132B]"
+                className="w-full rounded-xl border border-input bg-field px-3 py-2 text-xs font-medium text-foreground"
               >
                 <option value="">No patient context linked</option>
                 {patients.map((p) => (
@@ -497,8 +510,8 @@ export default function Chat() {
               {/* Attachable Saved Analyses */}
               {selectedPatient && (
                 <div className="space-y-2 pt-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Attached Saved Analyses ({attachedIds.length})
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Attached results ({attachedIds.length})
                   </p>
                   {patientAnalyses.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No saved analyses for this patient yet.</p>
@@ -508,12 +521,12 @@ export default function Chat() {
                         const checked = attachedIds.includes(a.id)
                         return (
                           <li key={a.id}>
-                            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border/70 bg-white/80 p-2.5 text-xs transition hover:border-primary/40 dark:bg-[#141A3B]">
+                            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border/70 bg-surface p-2.5 text-xs transition hover:border-primary/40">
                               <input
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => toggleAttached(a.id)}
-                                className="mt-0.5 accent-[#5B52EC]"
+                                className="mt-0.5 accent-primary"
                               />
                               <div className="min-w-0 flex-1">
                                 <p className="truncate font-semibold text-foreground">{a.title}</p>
@@ -533,7 +546,7 @@ export default function Chat() {
             {/* Recommended Follow-ups */}
             <div className="eir-card p-5 space-y-2.5">
               <h3 className="flex items-center gap-2 font-display text-sm font-bold text-foreground">
-                <Sparkles className="h-4 w-4 text-primary" /> Suggested Follow-ups
+                <Sparkles className="h-4 w-4 text-primary" /> Follow-ups
               </h3>
               <div className="space-y-1.5">
                 {FOLLOWUP_PROMPTS.map((q) => (
@@ -544,7 +557,7 @@ export default function Chat() {
                       if (chatStatus === "ready") sendMessage(q)
                       else setInput(q)
                     }}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-border/70 bg-white/80 px-3 py-2 text-left text-xs font-medium text-foreground transition hover:border-primary/40 hover:bg-[#F3F5FF] dark:bg-[#141A3B]"
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-border/70 bg-surface px-3 py-2 text-left text-xs font-medium text-foreground transition hover:border-primary/40 hover:bg-tint"
                   >
                     <span className="line-clamp-2">{q}</span>
                     <Send className="h-3 w-3 shrink-0 text-primary" />

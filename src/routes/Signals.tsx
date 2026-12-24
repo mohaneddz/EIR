@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import {
   Activity,
   Brain,
   Camera,
   HeartPulse,
-  Info,
   Pause,
   Play,
   RefreshCw,
@@ -17,18 +17,20 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts"
 
-import { HeroBanner } from "@/components/eir/HeroBanner"
-import { PageHeader } from "@/components/eir/PageHeader"
+import { Notice } from "@/components/eir/Notice"
+import { PageHero } from "@/components/eir/PageHero"
+import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
+import { WaveformMonitor, type Trace } from "@/components/eir/WaveformMonitor"
+import { useEir } from "@/context/EirContext"
 import { errorMessage } from "@/lib/api"
+import { chartTooltip } from "@/lib/chartTooltip"
 import { listPatients, type Patient } from "@/lib/recordsApi"
 import {
   fetchEcg,
@@ -59,12 +61,16 @@ type SignalSnapshot = {
   dominantBand: string | null
 }
 
+const ECG_COLOR = "#B49CFF"
+const EEG_COLOR = "#6FC0FF"
+const UPLOAD_COLOR = "#DFA6FF"
+
 const BAND_META = [
-  { key: "delta" as const, label: "Delta", range: "1–4 Hz", color: "#2B31A8" },
-  { key: "theta" as const, label: "Theta", range: "4–8 Hz", color: "#4349DF" },
-  { key: "alpha" as const, label: "Alpha", range: "8–12 Hz", color: "#7C5CFF" },
+  { key: "delta" as const, label: "Delta", range: "1–4 Hz", color: "#4349DF" },
+  { key: "theta" as const, label: "Theta", range: "4–8 Hz", color: "#6A55F0" },
+  { key: "alpha" as const, label: "Alpha", range: "8–12 Hz", color: "#9B7BFF" },
   { key: "beta" as const, label: "Beta", range: "12–30 Hz", color: "#4DA8FF" },
-  { key: "gamma" as const, label: "Gamma", range: "30–45 Hz", color: "#A78BFA" },
+  { key: "gamma" as const, label: "Gamma", range: "30–45 Hz", color: "#8CCBFF" },
 ]
 
 function parseUploadedSignal(text: string, filename: string): UploadedSignal {
@@ -94,7 +100,8 @@ function parseUploadedSignal(text: string, filename: string): UploadedSignal {
     headers = ["time", ...Array.from({ length: colCount - 1 }, (_, i) => `ch${i + 1}`)]
   }
 
-  const hasTimeCol = colCount > 1 && /^(t|time|sec|seconds|ms)$/i.test(headers[0])
+  const hasTimeCol = colCount > 1 && /^(t|time|timestamp|sec|seconds|ms|time[_ ]?\(?(s|sec|ms)\)?)$/i.test(headers[0])
+  const timeScale = hasTimeCol && /^ms$|_ms$|\(ms\)$/i.test(headers[0]) ? 0.001 : 1
   const channels = hasTimeCol ? headers.slice(1) : headers
   const samples: SignalSample[] = []
 
@@ -105,7 +112,7 @@ function parseUploadedSignal(text: string, filename: string): UploadedSignal {
       .map((v) => Number(v))
     if (nums.length < colCount || nums.some((n) => Number.isNaN(n))) continue
 
-    const time = hasTimeCol ? nums[0] : Number((i / 250).toFixed(4))
+    const time = hasTimeCol ? nums[0] * timeScale : Number((i / 250).toFixed(4))
     const row: SignalSample = { time }
     channels.forEach((ch, idx) => {
       row[ch] = nums[hasTimeCol ? idx + 1 : idx]
@@ -123,17 +130,19 @@ function parseUploadedSignal(text: string, filename: string): UploadedSignal {
   return { filename, channels, samples, fsEstimate }
 }
 
-// Downsample slightly for crisp, smooth Recharts SVG rendering on 10s+ windows
-function decimate(samples: SignalSample[], maxPoints = 650): SignalSample[] {
-  if (samples.length <= maxPoints) return samples
-  const step = Math.ceil(samples.length / maxPoints)
-  return samples.filter((_, i) => i % step === 0)
-}
-
 export default function Signals({ initialMode = "both" }: { initialMode?: ViewMode }) {
-  const [mode, setMode] = useState<ViewMode>(initialMode)
+  const { prefs } = useEir()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requested = searchParams.get("mode")
+  const mode: ViewMode = requested === "ecg" || requested === "eeg" || requested === "both" ? requested : initialMode
+  const setMode = (next: ViewMode) =>
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      params.set("mode", next)
+      return params
+    })
   const [patients, setPatients] = useState<Patient[]>([])
-  const [selectedPatientId, setSelectedPatientId] = useState<string>("")
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => searchParams.get("patient") ?? "")
 
   // Live synthetic generator state
   const [live, setLive] = useState(true)
@@ -146,7 +155,9 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
   const [ecg, setEcg] = useState<EcgWindow | null>(null)
   const [eeg, setEeg] = useState<EegWindow | null>(null)
   const [activeLead, setActiveLead] = useState("lead1")
+  const [allLeads, setAllLeads] = useState(false)
   const [activeChannel, setActiveChannel] = useState("C3")
+  const [allChannels, setAllChannels] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -158,10 +169,6 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
 
   // Session snapshot log
   const [snapshots, setSnapshots] = useState<SignalSnapshot[]>([])
-
-  useEffect(() => {
-    setMode(initialMode)
-  }, [initialMode])
 
   useEffect(() => {
     listPatients()
@@ -203,9 +210,18 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
     }
   }, [loadSignals, live])
 
-  const ecgPoints = useMemo(() => (ecg ? decimate(ecg.samples, 700) : []), [ecg])
-  const eegPoints = useMemo(() => (eeg ? decimate(eeg.samples, 700) : []), [eeg])
-  const uploadedPoints = useMemo(() => (uploaded ? decimate(uploaded.samples, 700) : []), [uploaded])
+  const ecgTraces = useMemo<Trace[]>(
+    () => (allLeads ? ecg?.leads ?? [] : [activeLead]).map((lead) => ({ key: lead, label: lead.replace("lead", "L"), color: ECG_COLOR })),
+    [allLeads, activeLead, ecg?.leads],
+  )
+  const eegTraces = useMemo<Trace[]>(
+    () => (allChannels ? eeg?.channels ?? [] : [activeChannel]).map((channel) => ({ key: channel, label: channel, color: EEG_COLOR })),
+    [allChannels, activeChannel, eeg?.channels],
+  )
+  const uploadTraces = useMemo<Trace[]>(
+    () => [{ key: uploadChannel, label: uploadChannel.slice(0, 5), color: UPLOAD_COLOR }],
+    [uploadChannel],
+  )
 
   const bandChartData = useMemo(() => {
     if (!eeg) return []
@@ -251,31 +267,18 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header + Hero */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="flex flex-col justify-center gap-2 xl:col-span-6">
-          <PageHeader
-            title="Signal"
-            accentTitle="Analysis"
-            subtitle="Dedicated ECG and EEG waveform studio with lead/channel inspection, R-peak vitals, and FFT spectral band metrics."
-          />
-        </div>
-        <div className="xl:col-span-6">
-          <HeroBanner
-            title="ECG + EEG Signal Studio"
-            description="Visualize multi-lead cardiac rhythms and 12-channel cortical waveforms side by side with real-time spectral measurements."
-            image="/assets/eir/hero-signals.webp"
-            badge="Synthetic Generator & CSV Inspector"
-            compact
-          />
-        </div>
-      </section>
+      <PageHero
+        title="Signal"
+        accentTitle="Studio"
+        description="Watch ECG and EEG waveforms, measure heart rate and brainwave bands, or open a recording of your own."
+        image="/assets/eir/hero-signals.webp"
+      />
 
       {/* Primary Workspace Toolbar */}
       <section className="eir-card flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-3">
           {/* Patient Context Dropdown */}
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-white/90 px-3 py-1.5 dark:bg-[#0D132B]">
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-field px-3 py-1.5">
             <UserRound className="h-4 w-4 text-primary" />
             <select
               value={selectedPatientId}
@@ -293,30 +296,16 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
           </div>
 
           {/* Mode Tabs */}
-          <div className="flex items-center gap-1 rounded-xl bg-muted/80 p-1">
-            {[
-              { id: "both" as const, label: "ECG + EEG", icon: Activity },
-              { id: "ecg" as const, label: "ECG", icon: HeartPulse },
-              { id: "eeg" as const, label: "EEG", icon: Brain },
-            ].map((item) => {
-              const Icon = item.icon
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setMode(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    mode === item.id
-                      ? "eir-nav-active"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </button>
-              )
-            })}
-          </div>
+          <SegmentedTabs
+            label="Signals shown"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { id: "both", label: "ECG + EEG", icon: Activity },
+              { id: "ecg", label: "ECG", icon: HeartPulse },
+              { id: "eeg", label: "EEG", icon: Brain },
+            ]}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -325,21 +314,21 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
             onClick={() => setShowSimControls((s) => !s)}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
               showSimControls
-                ? "border-primary bg-[#EEF0FF] text-primary dark:bg-[#1E2558]"
-                : "border-border bg-white text-foreground hover:bg-secondary dark:bg-[#0D132B]"
+                ? "border-primary bg-tint text-primary"
+                : "border-border bg-field text-foreground hover:bg-secondary"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
-            Generator Params
+            Generator
           </button>
 
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-secondary dark:bg-[#0D132B]"
+            className="inline-flex items-center gap-1.5 eir-outline-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-foreground"
           >
             <Upload className="h-3.5 w-3.5 text-primary" />
-            Inspect CSV / TXT
+            Open recording
           </button>
           <input
             ref={fileRef}
@@ -358,19 +347,19 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
             onClick={() => setLive((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
               live
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                : "border-border bg-white text-muted-foreground dark:bg-[#0D132B]"
+                ? "border-calm-line bg-calm-soft text-calm-ink"
+                : "border-border bg-field text-muted-foreground"
             }`}
           >
             {live ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            {live ? "Live Window" : "Paused"}
+            {live ? "Live" : "Paused"}
           </button>
 
           <button
             type="button"
             onClick={() => loadSignals()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-secondary disabled:opacity-50 dark:bg-[#0D132B]"
+            className="inline-flex items-center gap-1.5 eir-outline-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-foreground"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -401,7 +390,7 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               max={150}
               value={targetHr}
               onChange={(e) => setTargetHr(Number(e.target.value))}
-              className="w-full accent-[#5B52EC]"
+              className="w-full accent-primary"
             />
           </label>
           <label className="space-y-1.5">
@@ -415,7 +404,7 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               max={120}
               value={targetHrv}
               onChange={(e) => setTargetHrv(Number(e.target.value))}
-              className="w-full accent-[#5B52EC]"
+              className="w-full accent-primary"
             />
           </label>
           <label className="space-y-1.5">
@@ -430,39 +419,24 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               step={5}
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value))}
-              className="w-full accent-[#5B52EC]"
+              className="w-full accent-primary"
             />
           </label>
         </section>
       )}
 
-      {/* Honest Signal Source Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D8DCFF] bg-[#F3F5FF]/90 px-4 py-2.5 text-xs text-[#2B31A8] dark:border-[#2E3874] dark:bg-[#141B40] dark:text-[#C7C9FF]">
-        <div className="flex items-center gap-2">
-          <Info className="h-4 w-4 shrink-0" />
-          <span>
-            <strong>Simulated signal mode:</strong> Live ECG &amp; EEG waveforms come from EIR&apos;s local synthetic physiological generator (
-            <code className="font-mono">/api/ecg</code> &amp; <code className="font-mono">/api/eeg</code>) for visualization and workflow testing, not a clinical diagnostic monitor.
-          </span>
-        </div>
-        <StatusBadge tone="prototype">Synthetic Signal</StatusBadge>
-      </div>
-
-      {error && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {error}
-        </div>
+      {prefs.showResearchNotice && (
+        <Notice>
+          <strong>These waveforms are simulated.</strong> They come from a generator on this computer, for trying the workflow. This is not a patient monitor.
+        </Notice>
       )}
 
-      {uploadError && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          {uploadError}
-        </div>
-      )}
+      {error && <Notice tone="attention">{error}</Notice>}
+      {uploadError && <Notice tone="critical">{uploadError}</Notice>}
 
       {/* Optional Uploaded Real CSV/TXT Signal Viewer */}
       {uploaded && (
-        <section className="eir-card p-5 space-y-4 border-emerald-200/90 dark:border-emerald-800/50">
+        <section className="eir-card p-5 space-y-4 border-calm-line">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <StatusBadge tone="normal" dot>Uploaded Recording</StatusBadge>
@@ -476,7 +450,7 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               <select
                 value={uploadChannel}
                 onChange={(e) => setUploadChannel(e.target.value)}
-                className="rounded-lg border border-input bg-white px-2.5 py-1 text-xs font-semibold dark:bg-[#0D132B]"
+                className="rounded-lg border border-input bg-field px-2.5 py-1 text-xs font-semibold"
               >
                 {uploaded.channels.map((ch) => (
                   <option key={ch} value={ch}>{ch}</option>
@@ -491,23 +465,8 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               </button>
             </div>
           </div>
-          <div className="h-[240px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={uploadedPoints} margin={{ left: -12, right: 12, top: 8, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(130, 140, 195, 0.22)" />
-                <XAxis dataKey="time" tickFormatter={(v) => `${Number(v).toFixed(1)}s`} fontSize={11} stroke="#747DA3" />
-                <YAxis fontSize={11} stroke="#747DA3" />
-                <Tooltip labelFormatter={(v) => `t = ${Number(v).toFixed(3)} s`} />
-                <Line
-                  dataKey={uploadChannel}
-                  type="monotone"
-                  stroke="#059669"
-                  strokeWidth={1.8}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          <div className="eir-monitor p-3">
+            <WaveformMonitor samples={uploaded.samples} traces={uploadTraces} height={240} />
           </div>
         </section>
       )}
@@ -516,21 +475,21 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
       <section className="eir-card p-5 sm:p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF0FF] text-primary dark:bg-[#232A61]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tint text-primary">
               <Activity className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="font-display text-lg font-bold text-foreground">Signal Viewer</h2>
+              <h2 className="font-display text-lg font-bold text-foreground">Monitor</h2>
               <p className="text-xs text-muted-foreground">
-                {ecg ? `${ecg.fs} Hz · ${ecg.duration}s window` : "Connecting to signal stream..."}
+                {ecg ? `${ecg.fs} Hz · ${ecg.duration}s window` : "Connecting..."}
                 {selectedPatient ? ` · Context: ${selectedPatient.name}` : ""}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <StatusBadge tone="prototype" dot>Simulated Stream</StatusBadge>
+            <StatusBadge tone="prototype" dot>Simulated</StatusBadge>
             <StatusBadge tone={live ? "normal" : "info"}>
-              {live ? "Auto-refresh 10s" : "Frozen"}
+              {live ? "New window every 10 s" : "Frozen"}
             </StatusBadge>
           </div>
         </div>
@@ -540,21 +499,34 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F2EEFF] px-2.5 py-1 text-xs font-bold text-[#6D47F5] dark:bg-[#2B205C] dark:text-[#C8B8FF]">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-tint px-2.5 py-1 text-xs font-bold text-tint-ink">
                   <HeartPulse className="h-3.5 w-3.5" /> ECG (mV)
                 </span>
-                <span className="text-xs text-muted-foreground">Active lead: {activeLead.toUpperCase()}</span>
+                <span className="text-xs text-muted-foreground">{allLeads ? "All nine leads" : `Lead ${activeLead.replace("lead", "")}`}</span>
               </div>
 
               <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  aria-pressed={allLeads}
+                  onClick={() => setAllLeads((v) => !v)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    allLeads ? "eir-nav-active" : "bg-muted text-muted-foreground hover:bg-tint hover:text-tint-ink"
+                  }`}
+                >
+                  All
+                </button>
                 {(ecg?.leads ?? ["lead1", "lead2", "lead3", "lead4", "lead5", "lead6", "lead7", "lead8", "lead9"]).map(
                   (lead) => (
                     <button
                       key={lead}
                       type="button"
-                      onClick={() => setActiveLead(lead)}
+                      onClick={() => {
+                        setAllLeads(false)
+                        setActiveLead(lead)
+                      }}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold uppercase transition ${
-                        activeLead === lead
+                        !allLeads && activeLead === lead
                           ? "eir-nav-active"
                           : "bg-muted/80 text-muted-foreground hover:bg-secondary hover:text-foreground"
                       }`}
@@ -566,43 +538,17 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#E2E6FC] bg-[#FAFbff] p-3 dark:border-[#242D5D] dark:bg-[#0D132B]">
-              {ecgPoints.length === 0 ? (
-                <div className="flex h-[260px] items-center justify-center text-sm text-muted-foreground">
-                  {error ? "Start the EIR server to stream ECG waveforms." : "Loading ECG waveform..."}
-                </div>
+            <div className="eir-monitor p-3">
+              {!ecg ? (
+                <div className="flex h-[240px] items-center justify-center text-sm text-[#A9B2EA]">Waiting for the ECG signal...</div>
               ) : (
-                <ResponsiveContainer width="100%" height={mode === "ecg" ? 340 : 240}>
-                  <LineChart data={ecgPoints} margin={{ left: -14, right: 12, top: 8, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(124, 92, 255, 0.14)" />
-                    <XAxis
-                      dataKey="time"
-                      tickFormatter={(v) => `${Number(v).toFixed(1)}s`}
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={11}
-                      stroke="#747DA3"
-                    />
-                    <YAxis tickLine={false} axisLine={false} fontSize={11} stroke="#747DA3" domain={["auto", "auto"]} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 12,
-                        border: "1px solid #DCE0FA",
-                        fontSize: 12,
-                      }}
-                      labelFormatter={(v) => `t = ${Number(v).toFixed(2)} s`}
-                      formatter={(v: number) => [`${v.toFixed(3)} mV`, activeLead.toUpperCase()]}
-                    />
-                    <Line
-                      dataKey={activeLead}
-                      type="monotone"
-                      stroke="#7C5CFF"
-                      strokeWidth={2}
-                      dot={false}
-                      isAnimationActive={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
+                <WaveformMonitor
+                  samples={ecg.samples}
+                  traces={ecgTraces}
+                  height={allLeads ? 560 : mode === "ecg" ? 340 : 230}
+                  unit="mV"
+                  sweep={live}
+                />
               )}
             </div>
           </div>
@@ -613,22 +559,35 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#EAF4FF] px-2.5 py-1 text-xs font-bold text-[#2563EB] dark:bg-[#17305A] dark:text-[#7CC4FF]">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-calm-soft px-2.5 py-1 text-xs font-bold text-calm-ink">
                   <Brain className="h-3.5 w-3.5" /> EEG (normalized µV)
                 </span>
-                <span className="text-xs text-muted-foreground">Channel: {activeChannel}</span>
+                <span className="text-xs text-muted-foreground">{allChannels ? "All twelve channels" : `Channel ${activeChannel}`}</span>
               </div>
 
               <div className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  aria-pressed={allChannels}
+                  onClick={() => setAllChannels((v) => !v)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    allChannels ? "eir-nav-active" : "bg-muted text-muted-foreground hover:bg-tint hover:text-tint-ink"
+                  }`}
+                >
+                  All
+                </button>
                 {(
                   eeg?.channels ?? ["Fp1", "Fp2", "F3", "F4", "C3", "C4", "P3", "P4", "O1", "O2", "T3", "T4"]
                 ).map((ch) => (
                   <button
                     key={ch}
                     type="button"
-                    onClick={() => setActiveChannel(ch)}
+                    onClick={() => {
+                      setAllChannels(false)
+                      setActiveChannel(ch)
+                    }}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                      activeChannel === ch
+                      !allChannels && activeChannel === ch
                         ? "eir-nav-active"
                         : "bg-muted/80 text-muted-foreground hover:bg-secondary hover:text-foreground"
                     }`}
@@ -639,43 +598,16 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#E2E6FC] bg-[#FAFbff] p-3 dark:border-[#242D5D] dark:bg-[#0D132B]">
-              {eegPoints.length === 0 ? (
-                <div className="flex h-[260px] items-center justify-center text-sm text-muted-foreground">
-                  {error ? "Start the EIR server to stream EEG waveforms." : "Loading EEG waveform..."}
-                </div>
+            <div className="eir-monitor p-3">
+              {!eeg ? (
+                <div className="flex h-[240px] items-center justify-center text-sm text-[#A9B2EA]">Waiting for the EEG signal...</div>
               ) : (
-                <ResponsiveContainer width="100%" height={mode === "eeg" ? 340 : 230}>
-                  <LineChart data={eegPoints} margin={{ left: -14, right: 12, top: 8, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(77, 168, 255, 0.16)" />
-                    <XAxis
-                      dataKey="time"
-                      tickFormatter={(v) => `${Number(v).toFixed(1)}s`}
-                      tickLine={false}
-                      axisLine={false}
-                      fontSize={11}
-                      stroke="#747DA3"
-                    />
-                    <YAxis tickLine={false} axisLine={false} fontSize={11} stroke="#747DA3" domain={["auto", "auto"]} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: 12,
-                        border: "1px solid #DCE0FA",
-                        fontSize: 12,
-                      }}
-                      labelFormatter={(v) => `t = ${Number(v).toFixed(2)} s`}
-                      formatter={(v: number) => [`${v.toFixed(3)}`, activeChannel]}
-                    />
-                    <Line
-                      dataKey={activeChannel}
-                      type="monotone"
-                      stroke="#3B5BFF"
-                      strokeWidth={1.7}
-                      dot={false}
-                      isAnimationActive={false}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
+                <WaveformMonitor
+                  samples={eeg.samples}
+                  traces={eegTraces}
+                  height={allChannels ? 620 : mode === "eeg" ? 340 : 220}
+                  sweep={live}
+                />
               )}
             </div>
           </div>
@@ -688,8 +620,8 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
           <div className="eir-card p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">ECG Computed Metrics</h3>
-                <p className="text-xs text-muted-foreground">Measured via R-peak detection on Lead 1 of current window</p>
+                <h3 className="font-display text-base font-bold text-foreground">ECG measurements</h3>
+                <p className="text-xs text-muted-foreground">From R peaks detected on lead 1</p>
               </div>
               <StatusBadge tone="info">Measured</StatusBadge>
             </div>
@@ -717,8 +649,8 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
           <div className="eir-card p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground">EEG Spectral Band Power</h3>
-                <p className="text-xs text-muted-foreground">Hann-windowed FFT relative band power across 12 channels</p>
+                <h3 className="font-display text-base font-bold text-foreground">EEG band power</h3>
+                <p className="text-xs text-muted-foreground">Relative power across all twelve channels</p>
               </div>
               <StatusBadge tone="info">
                 α/β Ratio: {eeg ? eeg.metrics.alphaBetaRatio.toFixed(2) : "--"}
@@ -729,10 +661,10 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               <div className="sm:col-span-3 h-[160px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={bandChartData} margin={{ left: -24, right: 6, top: 6, bottom: 0 }}>
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(130, 140, 195, 0.2)" />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} stroke="#747DA3" />
-                    <YAxis tickFormatter={(v) => `${v}%`} tickLine={false} axisLine={false} fontSize={11} stroke="#747DA3" />
-                    <Tooltip formatter={(v: number) => [`${v}%`, "Relative Power"]} />
+                    <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} stroke="var(--chart-axis)" />
+                    <YAxis tickFormatter={(v) => `${v}%`} tickLine={false} axisLine={false} fontSize={11} stroke="var(--chart-axis)" />
+                    <Tooltip {...chartTooltip} formatter={(v: number) => [`${v}%`, "Relative power"]} />
                     <Bar dataKey="pct" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                       {bandChartData.map((entry) => (
                         <Cell key={entry.key} fill={entry.color} />
@@ -761,13 +693,13 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
         )}
       </section>
 
-      {/* Session Snapshots Strip */}
+      {/* Session snapshots Strip */}
       <section className="eir-card p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-display text-base font-bold text-foreground">Session Snapshots</h3>
+            <h3 className="font-display text-base font-bold text-foreground">Session snapshots</h3>
             <p className="text-xs text-muted-foreground">
-              Click Snapshot above to bookmark metrics from the active signal window during this session
+              Snapshot keeps the measurements of the current window until you leave the page
             </p>
           </div>
           {snapshots.length > 0 && (
@@ -783,14 +715,14 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
 
         {snapshots.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
-            No snapshots captured yet in this session.
+            No snapshots yet.
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {snapshots.map((snap) => (
               <div
                 key={snap.id}
-                className="flex items-center gap-3 rounded-xl border border-border bg-white/85 p-3 dark:bg-[#141A3B]"
+                className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3"
               >
                 <img
                   src={snap.mode === "eeg" ? "/assets/eir/card-eeg.webp" : "/assets/eir/card-ecg.webp"}

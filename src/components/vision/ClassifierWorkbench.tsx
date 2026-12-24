@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import {
-  AlertTriangle,
   CheckCircle2,
   Columns2,
   Eye,
@@ -8,6 +7,7 @@ import {
   ImageUp,
   Info,
   Loader2,
+  Printer,
   RotateCcw,
   ShieldAlert,
   Sparkles,
@@ -15,11 +15,16 @@ import {
 } from "lucide-react"
 import { Link } from "react-router-dom"
 
+import { Notice } from "@/components/eir/Notice"
+import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import ConfusionMatrix from "@/components/vision/ConfusionMatrix"
 import AnalysisList from "@/components/records/AnalysisList"
 import SaveAnalysis from "@/components/records/SaveAnalysis"
+import { useEir } from "@/context/EirContext"
+import { useWorkspaceUi } from "@/context/WorkspaceUiContext"
 import { errorMessage } from "@/lib/api"
+import { buildImagingReport } from "@/lib/reportExport"
 import { listAnalyses, makeThumbnail, type Analysis } from "@/lib/recordsApi"
 import {
   fetchModel,
@@ -42,6 +47,8 @@ type Props = {
 }
 
 export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] }: Props) {
+  const { profile, prefs } = useEir()
+  const { openReport } = useWorkspaceUi()
   const [card, setCard] = useState<ModelCard | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -111,7 +118,7 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
     return (
       <div className="eir-card flex items-center justify-center gap-2.5 py-16 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin text-primary" />
-        Loading {modelId} model card...
+        Loading the model...
       </div>
     )
   }
@@ -129,7 +136,7 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-display text-xl font-extrabold text-foreground">{card.title}</h2>
             <StatusBadge tone="normal" dot>
-              {card.architecture} · ONNX
+              Runs locally
             </StatusBadge>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -138,25 +145,17 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-muted/80 p-1">
-          {[
-            { id: "analysis" as const, label: "Analysis" },
-            { id: "metrics" as const, label: "Performance & Matrix" },
-            { id: "guidance" as const, label: "Use & Limits" },
-            { id: "history" as const, label: `Saved (${recentHistory?.length ?? 0})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === tab.id ? "eir-nav-active" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs
+          label="Workbench sections"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { id: "analysis", label: "Analyze" },
+            { id: "metrics", label: "Performance" },
+            { id: "guidance", label: "Use and limits" },
+            { id: "history", label: `Saved (${recentHistory?.length ?? 0})` },
+          ]}
+        />
       </div>
 
       {/* TAB 1: PRIMARY ANALYSIS WORKSPACE */}
@@ -183,7 +182,7 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                       setPrediction(null)
                       setRunError(null)
                     }}
-                    className="inline-flex items-center gap-1 rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground dark:bg-[#0D132B]"
+                    className="inline-flex items-center gap-1 rounded-xl border border-border bg-field px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Clear
@@ -192,30 +191,18 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
               </div>
 
               {prediction && (
-                <div className="flex items-center gap-1 rounded-xl bg-muted/80 p-1">
-                  {[
-                    { id: "compare" as const, label: "Side-by-Side", icon: Columns2 },
-                    { id: "heatmap" as const, label: "CAM Only", icon: Sparkles },
-                    { id: "original" as const, label: "Original", icon: Eye },
-                  ].map((v) => {
-                    const Icon = v.icon
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => setViewMode(v.id)}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                          viewMode === v.id
-                            ? "bg-white text-primary shadow-2xs dark:bg-[#1D2554] dark:text-white"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        <Icon className="h-3 w-3" />
-                        {v.label}
-                      </button>
-                    )
-                  })}
-                </div>
+                <SegmentedTabs
+                  label="Image view"
+                  tone="soft"
+                  size="sm"
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { id: "compare", label: "Side by side", icon: Columns2 },
+                    { id: "heatmap", label: "Heatmap", icon: Sparkles },
+                    { id: "original", label: "Original", icon: Eye },
+                  ]}
+                />
               )}
             </div>
 
@@ -251,19 +238,19 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                 }}
                 className={`flex min-h-[290px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition ${
                   dragging
-                    ? "border-primary bg-[#EEF0FF]/70 dark:bg-[#1D2454]/60"
-                    : "border-[#CBD2FA] bg-[#F7F8FF] hover:border-primary/70 dark:border-[#2C366B] dark:bg-[#0E1430]"
+                    ? "border-primary bg-tint/70"
+                    : "border-tint-line bg-tint/40 hover:border-primary/70"
                 }`}
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF0FF] text-primary dark:bg-[#232A61]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-tint text-primary">
                   <ImageUp className="h-7 w-7" />
                 </div>
                 <div className="space-y-1">
                   <p className="font-display text-base font-bold text-foreground">
-                    Drop a {card.modality.toLowerCase()} image or click to browse
+                    Drop an image here, or click to browse
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    PNG, JPEG, BMP, or WebP up to 10 MB · Resized to {card.input.size}×{card.input.size} for local ONNX inference
+                    {card.modality}. PNG, JPEG, BMP or WebP, up to 10 MB.
                   </p>
                 </div>
               </div>
@@ -287,8 +274,8 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                       />
                       {running && (
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0B0F24]/70 text-white backdrop-blur-xs">
-                          <Loader2 className="h-7 w-7 animate-spin text-[#7C5CFF]" />
-                          <span className="text-xs font-medium">Running ONNX inference...</span>
+                          <Loader2 className="h-7 w-7 animate-spin text-brand-to" />
+                          <span className="text-xs font-medium">Running the model...</span>
                         </div>
                       )}
                     </div>
@@ -298,8 +285,8 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                 {prediction && (viewMode === "compare" || viewMode === "heatmap") && (
                   <div className="relative overflow-hidden rounded-2xl border border-[#3B42A8] bg-[#0B0F24]">
                     <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2 text-[11px] font-semibold text-[#C7C9FF]">
-                      <span>CAM Attention Attribution</span>
-                      <span className="text-[#8E9BFF]">Model Focus</span>
+                      <span>Attention heatmap</span>
+                      <span className="text-[#8E9BFF]">where the model looked</span>
                     </div>
                     <div className="flex aspect-square max-h-[340px] w-full items-center justify-center p-2">
                       <img
@@ -313,19 +300,17 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
               </div>
             )}
 
-            {/* Explainability Note */}
-            <div className="flex items-start gap-2.5 rounded-2xl border border-[#DCE0FA] bg-[#F5F6FF] p-3.5 text-xs leading-relaxed text-[#2D357A] dark:border-[#2A3468] dark:bg-[#13193A] dark:text-[#C7C9FF]">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#7C5CFF]" />
-              <p>
-                <strong>About CAM Heatmaps:</strong> The Class Activation Map highlights image regions that most influenced the model&apos;s predicted class. It is a spatial <em>model attention attribution</em> visualization, not confirmed lesion segmentation or boundary measurement.
-              </p>
-            </div>
+            {prefs.showResearchNotice && (
+              <Notice>
+                The heatmap shows which regions influenced the prediction most. It is not a lesion outline or a measurement.
+              </Notice>
+            )}
 
             {/* Held-Out Test Sample Picker */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Held-out Test Samples (unseen during training)
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Test samples the model never trained on
                 </p>
                 <span className="text-[11px] text-muted-foreground">{card.samples.length} samples</span>
               </div>
@@ -336,7 +321,7 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                     type="button"
                     onClick={() => runSample(sample.file, sample.label)}
                     title={`Ground truth: ${classNames[sample.label]}`}
-                    className={`group w-[78px] overflow-hidden rounded-xl border bg-white text-left transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#141A3B] ${
+                    className={`group w-[78px] overflow-hidden rounded-xl border bg-surface text-left transition hover:-translate-y-0.5 hover:shadow-md ${
                       selection?.name === sample.file
                         ? "border-primary ring-2 ring-primary/40"
                         : "border-border"
@@ -358,20 +343,16 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
 
           {/* Right: Classification Result, Probabilities & Save to Record */}
           <div className="space-y-5 xl:col-span-5">
-            {runError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
-                {runError}
-              </div>
-            )}
+            {runError && <Notice tone="critical">{runError}</Notice>}
 
             {!prediction && !runError && (
               <div className="flex min-h-[290px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/25 p-8 text-center">
                 <Info className="mb-2.5 h-7 w-7 text-primary/60" />
                 <p className="font-display text-base font-bold text-foreground">
-                  {running ? "Evaluating image..." : "Ready for Classification"}
+                  {running ? "Reading the image..." : "No image yet"}
                 </p>
                 <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                  Upload an image or select one of the held-out test samples on the left to inspect class probabilities and CAM attention attribution.
+                  Upload one, or pick a test sample on the left. The prediction, class probabilities and heatmap appear here.
                 </p>
               </div>
             )}
@@ -379,11 +360,11 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
             {prediction && top && topStats && (
               <>
                 {/* Top Prediction Card */}
-                <div className="rounded-2xl border border-[#D4D9FB] bg-gradient-to-br from-[#F4F6FF] to-white p-5 dark:border-[#303B78] dark:from-[#161D45] dark:to-[#111632]">
+                <div className="rounded-2xl border border-tint-line bg-gradient-to-br from-tint to-field p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Top Predicted Class
+                      <p className="text-xs font-semibold text-muted-foreground">
+                        Prediction
                       </p>
                       <h3 className="mt-1 font-display text-2xl font-extrabold text-foreground">{top.name}</h3>
                     </div>
@@ -402,8 +383,8 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                     <div
                       className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                         selection.trueLabel === prediction.predicted
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                          : "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                          ? "bg-calm-soft text-calm-ink"
+                          : "bg-critical-soft text-critical-ink"
                       }`}
                     >
                       {selection.trueLabel === prediction.predicted ? (
@@ -417,18 +398,15 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                 </div>
 
                 {top.probability < LOW_CONFIDENCE && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      <strong>Low confidence:</strong> Probability is split across multiple classes. Treat this prediction as inconclusive.
-                    </span>
-                  </div>
+                  <Notice tone="attention">
+                    <strong>Low confidence.</strong> The probability is split across several classes, so treat this result as inconclusive.
+                  </Notice>
                 )}
 
                 {/* Class Probability Distribution */}
                 <div className="space-y-2.5">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Class Probability Distribution
+                  <h4 className="text-xs font-semibold text-muted-foreground">
+                    All classes
                   </h4>
                   <ul className="space-y-2.5">
                     {ranked.map((entry, idx) => (
@@ -445,10 +423,10 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
                               idx === 0
-                                ? "bg-gradient-to-r from-[#4349DF] to-[#7C5CFF]"
-                                : "bg-[#B6BEFF] dark:bg-[#3A4485]"
+                                ? "bg-gradient-to-r from-brand-from to-brand-to"
+                                : "bg-tint-line"
                             }`}
-                            style={{ width: `${Math.max(2, entry.probability * 100)}%` }}
+                            style={{ width: `${Math.max(0.6, entry.probability * 100)}%` }}
                           />
                         </div>
                       </li>
@@ -464,17 +442,37 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                   </span>
                 </p>
 
-                {/* Save to Patient Record */}
+                {/* Save to Patient Record + Printable Clinical Summary */}
                 {selection && (
-                  <SaveAnalysis
-                    resultKey={selection.imageUrl}
-                    build={async () => ({
-                      kind: "vision",
-                      model: modelId,
-                      result: prediction,
-                      thumbnail: await makeThumbnail(selection.imageUrl),
-                    })}
-                  />
+                  <div className="space-y-2.5">
+                    <SaveAnalysis
+                      resultKey={selection.imageUrl}
+                      build={async () => ({
+                        kind: "vision",
+                        model: modelId,
+                        result: prediction,
+                        thumbnail: await makeThumbnail(selection.imageUrl),
+                      })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openReport(
+                          buildImagingReport({
+                            card,
+                            prediction,
+                            imageUrl: selection.imageUrl,
+                            imageName: selection.name,
+                            clinicianName: profile.name,
+                          }),
+                        )
+                      }
+                      className="flex w-full items-center justify-center gap-2 eir-outline-btn rounded-xl px-4 py-2 text-xs font-semibold text-foreground"
+                    >
+                      <Printer className="h-3.5 w-3.5 text-primary" />
+                      Open printable report
+                    </button>
+                  </div>
                 )}
               </>
             )}
@@ -561,9 +559,9 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
       {/* TAB 3: INTENDED USE & KNOWN LIMITS */}
       {activeTab === "guidance" && (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-          <div className="rounded-2xl border border-[#D8DCFF] bg-[#F5F6FF] p-5 dark:border-[#2C366B] dark:bg-[#141A3B]">
+          <div className="rounded-2xl border border-tint-line bg-tint p-5">
             <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-foreground">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Intended Research Use
+              <CheckCircle2 className="h-4 w-4 text-calm-ink" /> Intended Research Use
             </h3>
             <ul className="list-disc space-y-2 pl-5 text-xs leading-relaxed text-foreground/85">
               {useFor.map((item, i) => (
@@ -571,9 +569,9 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
               ))}
             </ul>
           </div>
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-5 dark:border-amber-800/50 dark:bg-amber-950/30">
+          <div className="rounded-2xl border border-attention-line bg-attention-soft p-5">
             <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-foreground">
-              <ShieldAlert className="h-4 w-4 text-amber-600" /> Known Limitations
+              <ShieldAlert className="h-4 w-4 text-attention-ink" /> Known Limitations
             </h3>
             <ul className="list-disc space-y-2 pl-5 text-xs leading-relaxed text-foreground/85">
               {limits.map((item, i) => (

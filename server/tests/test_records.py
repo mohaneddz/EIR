@@ -10,7 +10,7 @@ DOT_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAA
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "DB_PATH", tmp_path / "gaia.sqlite3")
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "eir.sqlite3")
     return app.test_client()
 
 
@@ -127,6 +127,7 @@ def test_history_filters_and_stats(client):
     assert stats["analyses"] == 3
     assert stats["flagged"] == len(flagged)
     assert sum(day["count"] for day in stats["perDay"]) == 3
+    assert sum(day["flagged"] for day in stats["perDay"]) == stats["flagged"]
     assert {m["model"] for m in stats["byModel"]} == {"stroke", "heart"}
 
     listed = client.get("/api/patients").get_json()[0]
@@ -145,3 +146,8 @@ def test_analysis_delete_and_missing(client):
     assert client.delete(f"/api/analyses/{saved['id']}").status_code == 204
     assert client.delete(f"/api/analyses/{saved['id']}").status_code == 404
     assert client.get("/api/analyses?limit=0").status_code == 400
+
+
+def test_risk_summary_states_the_threshold_to_one_decimal(client):
+    saved = client.post("/api/analyses", json={"kind": "risk", "model": "stroke", "inputs": risk_inputs("stroke")}).get_json()
+    assert saved["summary"].endswith(f"the {risk.CARDS['stroke']['metrics']['threshold']:.1%} threshold")

@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import {
-  Activity,
-  AlertTriangle,
   ArrowRight,
   Brain,
   CheckCircle2,
   ClipboardList,
   Database,
+  Flag,
   HeartPulse,
   Layers,
+  ScanSearch,
   ShieldCheck,
   Sparkles,
+  UserPlus,
   Users,
 } from "lucide-react"
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -24,12 +25,14 @@ import {
   YAxis,
 } from "recharts"
 
-import { HeroBanner } from "@/components/eir/HeroBanner"
-import { PageHeader } from "@/components/eir/PageHeader"
-import { StatCard } from "@/components/eir/StatCard"
+import { Notice } from "@/components/eir/Notice"
+import { PageHero } from "@/components/eir/PageHero"
+import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import { useEir } from "@/context/EirContext"
 import { errorMessage } from "@/lib/api"
+import { chartTooltip } from "@/lib/chartTooltip"
+import { initials } from "@/lib/initials"
 import {
   ageOf,
   fetchStats,
@@ -47,35 +50,35 @@ import { fetchModels } from "@/lib/visionApi"
 const FEATURE_CARDS = [
   {
     title: "ECG Analysis",
-    description: "9-lead cardiac waveforms & HRV metrics.",
+    description: "Nine leads, heart rate and variability.",
     to: "/signals?mode=ecg",
     image: "/assets/eir/card-ecg.webp",
     icon: HeartPulse,
   },
   {
     title: "EEG Analysis",
-    description: "12-channel rhythms & FFT band power.",
+    description: "Twelve channels and brainwave bands.",
     to: "/signals?mode=eeg",
     image: "/assets/eir/card-eeg.webp",
     icon: Brain,
   },
   {
     title: "Imaging Analysis",
-    description: "Five ONNX models with CAM heatmaps.",
+    description: "Five scan types with attention heatmaps.",
     to: "/imaging",
     image: "/assets/eir/modality-mri.webp",
     icon: Layers,
   },
   {
     title: "Risk Prediction",
-    description: "Heart & stroke scores with log-odds.",
+    description: "Heart and stroke scores, fully explained.",
     to: "/risk",
     image: "/assets/eir/hero-anatomy-heart.webp",
     icon: ShieldCheck,
   },
   {
     title: "EIR Assistant",
-    description: "Clinical Q&A with patient context.",
+    description: "Clinical questions with patient context.",
     to: "/assistant",
     image: "/assets/eir/card-assistant-wave.webp",
     icon: Sparkles,
@@ -93,15 +96,8 @@ function shortDay(day: string) {
   return new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })
 }
 
-function patientInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return "PT"
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-}
-
 export default function Home() {
-  const { profile, server } = useEir()
+  const { profile, prefs } = useEir()
   const [stats, setStats] = useState<Stats | null>(null)
   const [flagged, setFlagged] = useState<Analysis[]>([])
   const [recent, setRecent] = useState<Analysis[]>([])
@@ -131,93 +127,48 @@ export default function Home() {
   }, [])
 
   const totalModels = modelCounts ? modelCounts.vision + modelCounts.risk : null
-  const recent14Total = useMemo(
-    () => (stats?.perDay ?? []).reduce((sum, d) => sum + d.count, 0),
+  const activity = useMemo(
+    () => (stats?.perDay ?? []).map((d) => ({ ...d, routine: d.count - d.flagged })),
     [stats],
   )
 
-  const doctorLabel = useMemo(() => {
-    const trimmed = profile.name.trim()
-    if (!trimmed) return "Doctor"
-    return trimmed
-  }, [profile.name])
-
   return (
     <div className="flex flex-col gap-6">
-      {/* Top Greeting + KPIs + Anatomical Hero Banner */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="flex flex-col justify-between gap-5 xl:col-span-7">
-          <PageHeader
-            title={greetingForHour()}
-            accentTitle={doctorLabel}
-            subtitle="Intelligence for Life. Unified local AI analysis for medical imaging, physiological signals, and clinical risk."
-          />
-
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-            <StatCard
-              icon={Users}
-              label="Patients"
-              value={stats?.patients}
-              tone="indigo"
-              to="/patients"
-            />
-            <StatCard
-              icon={ClipboardList}
-              label="Saved Analyses"
-              value={stats?.analyses}
-              tone="violet"
-              to="/history"
-            />
-            <StatCard
-              icon={AlertTriangle}
-              label="Flagged Cases"
-              value={stats?.flagged}
-              tone={stats && stats.flagged > 0 ? "rose" : "emerald"}
-              to="/history?flagged=1"
-            />
-            <StatCard
-              icon={Database}
-              label="Active Models"
-              value={totalModels}
-              hint={modelCounts ? `${modelCounts.vision} img · ${modelCounts.risk} risk` : undefined}
-              tone="azure"
-              to="/models"
-            />
-          </div>
-        </div>
-
-        <div className="xl:col-span-5">
-          <HeroBanner
-            title="AI-Powered Clinical Insights"
-            description="Run local ONNX imaging classifiers with attention heatmaps, score cardiovascular risk, and inspect ECG/EEG signals."
-            image="/assets/eir/hero-anatomy-heart.webp"
-            imageAlt="Translucent 3D anatomical heart with luminous ECG signal wave"
-            badge="EIR Workspace"
-            className="h-full"
-            action={
-              <Link
-                to="/imaging"
-                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#141943] shadow-md transition hover:bg-[#EEF0FF]"
-              >
-                <Activity className="h-3.5 w-3.5 text-[#4349DF]" />
-                New Analysis
-                <ArrowRight className="h-3.5 w-3.5 text-[#4349DF]" />
-              </Link>
-            }
-          />
-        </div>
-      </section>
+      <PageHero
+        tall
+        eyebrow={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+        title={greetingForHour()}
+        accentTitle={profile.name.trim() || "Doctor"}
+        description="Read scans, score risk and inspect ECG and EEG signals. Every model runs on this computer."
+        image="/assets/eir/hero-anatomy-heart.webp"
+        actions={
+          <>
+            <Link to="/imaging" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#1D2468] transition hover:bg-[#E9E6FF]">
+              <ScanSearch className="h-4 w-4 text-[#4349DF]" /> Analyze a scan
+            </Link>
+            <Link to="/patients?new=1" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20">
+              <UserPlus className="h-4 w-4" /> Add a patient
+            </Link>
+          </>
+        }
+        stats={[
+          { icon: Users, label: "Patients", value: stats?.patients, to: "/patients" },
+          { icon: ClipboardList, label: "Saved analyses", value: stats?.analyses, to: "/history" },
+          { icon: Flag, label: "Flagged for review", value: stats?.flagged, to: "/history?flagged=1" },
+          {
+            icon: Database,
+            label: "Local models",
+            value: totalModels,
+            hint: modelCounts ? `${modelCounts.vision} imaging, ${modelCounts.risk} risk` : undefined,
+            to: "/models",
+          },
+        ]}
+      />
 
       {error && (
-        <div className="flex items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <Link to="/settings" className="shrink-0 font-semibold underline">
-            Server settings
-          </Link>
-        </div>
+        <Notice tone="attention" action={<Link to="/settings" className="shrink-0 font-semibold underline">Server settings</Link>}>
+          {error}
+        </Notice>
       )}
 
       {/* Five Illustrated Module Cards */}
@@ -264,30 +215,16 @@ export default function Home() {
         {/* Priority Cases / Recent Patients */}
         <div className="eir-card flex flex-col p-5 xl:col-span-5">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 rounded-xl bg-muted/80 p-1">
-              <button
-                type="button"
-                onClick={() => setLeftTab("flagged")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  leftTab === "flagged"
-                    ? "bg-white text-primary shadow-2xs dark:bg-[#1D2554] dark:text-white"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Flagged Cases ({flagged.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setLeftTab("patients")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  leftTab === "patients"
-                    ? "bg-white text-primary shadow-2xs dark:bg-[#1D2554] dark:text-white"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Patients ({patients.length})
-              </button>
-            </div>
+            <SegmentedTabs
+              label="Case list"
+              tone="soft"
+              value={leftTab}
+              onChange={setLeftTab}
+              options={[
+                { id: "flagged", label: `Flagged (${stats?.flagged ?? 0})` },
+                { id: "patients", label: `Patients (${patients.length})` },
+              ]}
+            />
             <Link
               to={leftTab === "flagged" ? "/history?flagged=1" : "/patients"}
               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
@@ -299,7 +236,7 @@ export default function Home() {
           {leftTab === "flagged" ? (
             flagged.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border py-10 text-center">
-                <CheckCircle2 className="mb-2 h-7 w-7 text-emerald-500" />
+                <CheckCircle2 className="mb-2 h-7 w-7 text-calm" />
                 <p className="text-sm font-medium text-foreground">No flagged cases pending</p>
                 <p className="mt-0.5 max-w-xs text-xs text-muted-foreground">
                   Positive imaging findings and above-threshold risk results saved in EIR appear here.
@@ -310,9 +247,13 @@ export default function Home() {
                 {flagged.slice(0, 5).map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EEF0FF] font-display text-[11px] font-bold text-[#2B31A8] dark:bg-[#232A61] dark:text-[#C7C9FF]">
-                        {patientInitials(item.patientName ?? item.title)}
-                      </span>
+                      {item.thumbnail ? (
+                        <img src={item.thumbnail} alt="" className="h-9 w-9 shrink-0 rounded-xl border border-border object-cover" />
+                      ) : (
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tint text-tint-ink">
+                          <HeartPulse className="h-4 w-4" />
+                        </span>
+                      )}
                       <div className="min-w-0">
                         <Link
                           to={item.patientId ? `/patients?selected=${item.patientId}` : routeForModel(item.model)}
@@ -325,7 +266,7 @@ export default function Home() {
                         </p>
                       </div>
                     </div>
-                    <StatusBadge tone="critical" dot className="shrink-0">
+                    <StatusBadge tone="warning" dot className="shrink-0">
                       Review
                     </StatusBadge>
                   </li>
@@ -347,8 +288,8 @@ export default function Home() {
                 return (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EEF0FF] font-display text-[11px] font-bold text-[#2B31A8] dark:bg-[#232A61] dark:text-[#C7C9FF]">
-                        {patientInitials(p.name)}
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tint font-display text-[11px] font-bold text-tint-ink">
+                        {initials(p.name, "PT")}
                       </span>
                       <div className="min-w-0">
                         <Link
@@ -374,123 +315,64 @@ export default function Home() {
           )}
         </div>
 
-        {/* Analysis Activity (14-Day Spline Chart) */}
+        {/* Analysis Activity */}
         <div className="eir-card flex flex-col p-5 xl:col-span-4">
           <div className="mb-3 flex items-start justify-between gap-2">
             <div>
-              <h3 className="font-display text-base font-bold text-foreground">Analysis Activity</h3>
-              <p className="text-xs text-muted-foreground">Saved imaging & risk results (last 14 days)</p>
+              <h3 className="font-display text-base font-bold text-foreground">Activity</h3>
+              <p className="text-xs text-muted-foreground">Saved in the last 14 days</p>
             </div>
-            <StatusBadge tone="info">{recent14Total} total</StatusBadge>
+            <div className="flex items-center gap-3 pt-1 text-[11px] font-medium text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-calm" />Routine</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-attention" />Flagged</span>
+            </div>
           </div>
 
           <div className="mt-1 flex-1 min-h-[200px]">
             <ResponsiveContainer width="100%" height={210}>
-              <AreaChart data={stats?.perDay ?? []} margin={{ left: -24, right: 8, top: 8, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="eirActivityFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#7C5CFF" stopOpacity={0.34} />
-                    <stop offset="95%" stopColor="#7C5CFF" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(130, 140, 195, 0.22)" />
-                <XAxis
-                  dataKey="day"
-                  tickFormatter={shortDay}
-                  tickLine={false}
-                  axisLine={false}
-                  fontSize={11}
-                  interval={2}
-                  stroke="#747DA3"
-                />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} stroke="#747DA3" />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    border: "1px solid #DCE0FA",
-                    boxShadow: "0 10px 24px -10px rgba(43,49,168,0.22)",
-                    fontSize: 12,
-                  }}
-                  labelFormatter={(day) => shortDay(String(day))}
-                  formatter={(v: number) => [v, "Saved analyses"]}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="count"
-                  stroke="#5B52EC"
-                  strokeWidth={2.5}
-                  fill="url(#eirActivityFill)"
-                  activeDot={{ r: 5, fill: "#7C5CFF", stroke: "#ffffff", strokeWidth: 2 }}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
+              <BarChart data={activity} margin={{ left: -26, right: 4, top: 8, bottom: 0 }} barCategoryGap="28%">
+                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+                <XAxis dataKey="day" tickFormatter={shortDay} tickLine={false} axisLine={false} fontSize={11} interval={2} stroke="var(--chart-axis)" />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} stroke="var(--chart-axis)" />
+                <Tooltip {...chartTooltip} labelFormatter={(day) => shortDay(String(day))} />
+                <Bar dataKey="routine" name="Routine" stackId="day" fill="var(--calm)" isAnimationActive={false} />
+                <Bar dataKey="flagged" name="Flagged" stackId="day" fill="var(--attention)" radius={[5, 5, 0, 0]} isAnimationActive={false} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Workspace Status & Model Usage Briefing */}
-        <div className="eir-card flex flex-col justify-between p-5 xl:col-span-3">
-          <div>
-            <div className="mb-3 flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EEF0FF] text-primary dark:bg-[#232A61]">
-                <Sparkles className="h-4 w-4" />
-              </span>
-              <div>
-                <h3 className="font-display text-base font-bold text-foreground">Workspace Briefing</h3>
-                <p className="text-[11px] text-muted-foreground">Live local system summary</p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
-                <p className="text-xs font-semibold text-foreground">
-                  {stats?.flagged ? `${stats.flagged} flagged case${stats.flagged === 1 ? "" : "s"}` : "No flagged alerts"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {stats?.flagged
-                    ? "Review positive classifications and elevated risk predictions."
-                    : "All saved analyses are currently within routine thresholds."}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
-                <p className="text-xs font-semibold text-foreground">
-                  {server.online ? "Local Inference Operational" : "Inference Server Disconnected"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {server.online
-                    ? `${totalModels ?? 7} ONNX & risk models ready · Assistant ${server.chatEnabled ? "enabled" : "needs GROQ_API_KEY"}.`
-                    : "Run `python server/app.py` to activate local inference."}
-                </p>
-              </div>
-
-              {stats && stats.byModel.length > 0 && (
-                <div className="rounded-xl border border-border/70 bg-muted/40 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-foreground">Most Used Tools</p>
-                  {stats.byModel.slice(0, 3).map((entry) => (
-                    <div key={entry.model} className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <Link to={routeForModel(entry.model)} className="truncate font-medium text-foreground hover:text-primary">
-                          {entry.title}
-                        </Link>
-                        <span className="tabular-nums text-muted-foreground">{entry.count}</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-[#E3E7FA] dark:bg-[#232B5C]">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#4349DF] to-[#7C5CFF]"
-                          style={{ width: `${Math.max(8, (entry.count / Math.max(stats.analyses, 1)) * 100)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
-            Research decision-support prototype. Not validated for autonomous clinical diagnosis.
-          </p>
+        {/* Most Used Tools */}
+        <div className="eir-card flex flex-col p-5 xl:col-span-3">
+          <h3 className="font-display text-base font-bold text-foreground">Most used tools</h3>
+          <p className="text-xs text-muted-foreground">Ranked by saved analyses</p>
+          {stats && stats.byModel.length > 0 ? (
+            <ul className="mt-4 space-y-3.5">
+              {stats.byModel.slice(0, 5).map((entry) => (
+                <li key={entry.model}>
+                  <Link to={routeForModel(entry.model)} className="group block space-y-1.5">
+                    <span className="flex items-baseline justify-between gap-2 text-xs">
+                      <span className="truncate font-semibold text-foreground group-hover:text-primary">{entry.title}</span>
+                      <span className="tabular-nums text-muted-foreground">{entry.count}</span>
+                    </span>
+                    <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+                      <span
+                        className="block h-full rounded-full bg-gradient-to-r from-brand-from to-brand-to"
+                        style={{ width: `${(entry.count / stats.byModel[0].count) * 100}%` }}
+                      />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 text-xs text-muted-foreground">Save a result and the tools you rely on show up here.</p>
+          )}
+          {prefs.showResearchNotice && (
+            <p className="mt-auto pt-5 text-[11px] leading-relaxed text-muted-foreground">
+              Research prototype. Not validated for autonomous clinical diagnosis.
+            </p>
+          )}
         </div>
       </section>
 
@@ -498,14 +380,14 @@ export default function Home() {
       <section className="eir-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-display text-base font-bold text-foreground">Recent Analyses</h3>
-            <p className="text-xs text-muted-foreground">Latest saved imaging and risk evaluations across your workspace</p>
+            <h3 className="font-display text-base font-bold text-foreground">Recent analyses</h3>
+            <p className="text-xs text-muted-foreground">The latest imaging and risk results you saved</p>
           </div>
           <Link
             to="/history"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-primary/40 hover:bg-secondary dark:bg-[#141A3B]"
+            className="inline-flex items-center gap-1.5 eir-outline-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-primary"
           >
-            View All Analyses <ArrowRight className="h-3.5 w-3.5" />
+            View all <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -521,7 +403,7 @@ export default function Home() {
               </Link>
               <Link
                 to="/risk"
-                className="rounded-xl border border-border bg-white px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary dark:bg-[#141A3B]"
+                className="rounded-xl border border-border bg-surface px-4 py-2 text-xs font-semibold text-foreground hover:bg-secondary"
               >
                 Open Risk Prediction
               </Link>
@@ -531,11 +413,11 @@ export default function Home() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
               <thead>
-                <tr className="border-b border-border/80 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border/80 text-xs font-semibold text-muted-foreground">
                   <th className="pb-2.5 pr-4">Patient</th>
                   <th className="pb-2.5 pr-4">Analysis</th>
                   <th className="pb-2.5 pr-4">Type</th>
-                  <th className="pb-2.5 pr-4">Result Summary</th>
+                  <th className="pb-2.5 pr-4">Result</th>
                   <th className="pb-2.5 pr-4">Status</th>
                   <th className="pb-2.5 text-right">Completed</th>
                 </tr>

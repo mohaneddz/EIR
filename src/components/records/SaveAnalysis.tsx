@@ -5,6 +5,7 @@ import { Check, Loader2, Save } from "lucide-react"
 import { errorMessage } from "@/lib/api"
 import { listPatients, saveAnalysis, type NewAnalysis, type Patient } from "@/lib/recordsApi"
 import { useEir } from "@/context/EirContext"
+import { useWorkspaceUi } from "@/context/WorkspaceUiContext"
 
 type Props = {
   build: () => Promise<NewAnalysis>
@@ -14,6 +15,7 @@ type Props = {
 export default function SaveAnalysis({ build, resultKey }: Props) {
   const [searchParams] = useSearchParams()
   const { refreshAlerts } = useEir()
+  const { notify } = useWorkspaceUi()
   const [patients, setPatients] = useState<Patient[]>([])
   const [patientId, setPatientId] = useState<number | null>(() => Number(searchParams.get("patient")) || null)
   const [note, setNote] = useState("")
@@ -36,6 +38,7 @@ export default function SaveAnalysis({ build, resultKey }: Props) {
       await saveAnalysis({ ...(await build()), patientId, note })
       setState("saved")
       refreshAlerts()
+      notify("Result saved")
     } catch (err) {
       setError(errorMessage(err))
       setState("idle")
@@ -44,14 +47,14 @@ export default function SaveAnalysis({ build, resultKey }: Props) {
 
   if (state === "saved") {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+      <div className="flex items-center justify-between rounded-xl border border-calm-line bg-calm-soft px-4 py-3 text-sm text-calm-ink">
         <span className="flex items-center gap-2 font-medium">
           <Check className="h-4 w-4" />
-          Saved to {patientId ? patients.find((p) => p.id === patientId)?.name : "Analysis History"}
+          Saved to {patientId ? patients.find((p) => p.id === patientId)?.name : "Reports"}
         </span>
         <Link
           to={patientId ? `/patients?selected=${patientId}` : "/history"}
-          className="font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
+          className="font-semibold text-calm-ink hover:underline"
         >
           View record →
         </Link>
@@ -60,16 +63,16 @@ export default function SaveAnalysis({ build, resultKey }: Props) {
   }
 
   return (
-    <div className="space-y-3 rounded-2xl border border-[#DCE0FA] bg-[#F6F7FF]/90 p-4 dark:border-[#2A3468] dark:bg-[#141A3C]">
+    <div className="space-y-3 rounded-2xl border border-tint-line bg-tint/90 p-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Save to Patient Record</p>
+        <p className="text-xs font-semibold text-muted-foreground">Save this result</p>
       </div>
       <select
         value={patientId ?? ""}
         onChange={(e) => setPatientId(e.target.value ? Number(e.target.value) : null)}
-        className="w-full rounded-xl border border-input bg-white px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20 dark:bg-[#0E1430]"
+        className="w-full rounded-xl border border-input bg-field px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
       >
-        <option value="">No patient (save to history only)</option>
+        <option value="">No patient (save to reports only)</option>
         {patients.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
@@ -83,9 +86,9 @@ export default function SaveAnalysis({ build, resultKey }: Props) {
         placeholder="Clinical note or impression (optional)..."
         rows={2}
         maxLength={2000}
-        className="w-full resize-none rounded-xl border border-input bg-white px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20 dark:bg-[#0E1430]"
+        className="w-full resize-none rounded-xl border border-input bg-field px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
       />
-      {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+      {error && <p className="text-xs font-medium text-critical-ink">{error}</p>}
       <button
         type="button"
         onClick={save}
@@ -93,7 +96,7 @@ export default function SaveAnalysis({ build, resultKey }: Props) {
         className="eir-gradient-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-60"
       >
         {state === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-        {patientId ? "Save to Patient Record" : "Save to Analysis History"}
+        {patientId ? "Save to patient" : "Save to reports"}
       </button>
     </div>
   )
