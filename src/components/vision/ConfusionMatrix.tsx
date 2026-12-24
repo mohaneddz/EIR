@@ -37,8 +37,8 @@ export default function ConfusionMatrix({ matrix, classes }: Props) {
                       key={j}
                       title={`${classes[i]} predicted as ${classes[j]}: ${count} (${pct}%)`}
                       className={`h-9 min-w-10 rounded-lg text-center tabular-nums transition-transform hover:scale-105 ${
-                        i === j ? "font-bold ring-1 ring-[#7C5CFF]/30" : "font-medium"
-                      } ${share > 0.45 ? "text-white" : "text-[#1A2049] dark:text-[#E2E7FF]"}`}
+                        i === j ? "font-bold ring-1 ring-brand-to/30" : "font-medium"
+                      } ${share > 0.45 ? "text-white" : "text-foreground"}`}
                       style={{
                         backgroundColor:
                           share > 0.01

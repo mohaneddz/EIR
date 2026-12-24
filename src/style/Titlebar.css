@@ -15,6 +15,6 @@
 }
 
 .eir-window-btn-close:hover {
-  background-color: #EF4444;
+  background-color: var(--critical-ink);
   color: #ffffff;
 }
