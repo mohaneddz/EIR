@@ -38,7 +38,7 @@ export type Stats = {
   analyses: number
   flagged: number
   byModel: { model: string; title: string; count: number; flagged: number }[]
-  perDay: { day: string; count: number }[]
+  perDay: { day: string; count: number; flagged: number }[]
 }
 
 export type NewAnalysis =

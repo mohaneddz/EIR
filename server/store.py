@@ -232,16 +232,19 @@ def stats(days=14):
         patients = db.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
         totals = db.execute("SELECT COUNT(*), COALESCE(SUM(flagged), 0) FROM analyses").fetchone()
         by_model = db.execute("SELECT model, title, COUNT(*) AS n, SUM(flagged) AS flagged FROM analyses GROUP BY model ORDER BY n DESC").fetchall()
-        per_day = dict(db.execute(
-            "SELECT substr(created_at, 1, 10) AS day, COUNT(*) FROM analyses WHERE day >= ? GROUP BY day", (since.isoformat(),)
-        ).fetchall())
+        per_day = {row["day"]: row for row in db.execute(
+            "SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n, SUM(flagged) AS flagged FROM analyses WHERE day >= ? GROUP BY day",
+            (since.isoformat(),),
+        )}
+    days_listed = [(since + timedelta(days=i)).isoformat() for i in range(days)]
     return {
         "patients": patients,
         "analyses": totals[0],
         "flagged": totals[1],
         "byModel": [{"model": r["model"], "title": r["title"], "count": r["n"], "flagged": r["flagged"]} for r in by_model],
         "perDay": [
-            {"day": (since + timedelta(days=i)).isoformat(), "count": per_day.get((since + timedelta(days=i)).isoformat(), 0)}
-            for i in range(days)
+            {"day": day, "count": per_day[day]["n"], "flagged": per_day[day]["flagged"]} if day in per_day
+            else {"day": day, "count": 0, "flagged": 0}
+            for day in days_listed
         ],
     }
