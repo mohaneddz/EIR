@@ -1,4 +1,4 @@
-const DEFAULT_API_URL = import.meta.env.VITE_SIGNAL_API_URL ?? "http://127.0.0.1:5600"
+const DEFAULT_API_URL = import.meta.env.VITE_EIR_API_URL ?? "http://127.0.0.1:5600"
 
 export function getApiUrl(): string {
   try {

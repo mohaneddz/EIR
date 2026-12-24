@@ -10,7 +10,7 @@ DOT_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAA
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(store, "DB_PATH", tmp_path / "gaia.sqlite3")
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "eir.sqlite3")
     return app.test_client()
 
 

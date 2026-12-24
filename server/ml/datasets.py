@@ -8,7 +8,7 @@ from PIL import Image
 
 from .specs import VisionSpec
 
-DATA_DIR = Path(os.environ.get("GAIA_DATA_DIR", Path(__file__).resolve().parent / "data"))
+DATA_DIR = Path(os.environ.get("EIR_DATA_DIR", Path(__file__).resolve().parent / "data"))
 FOLDER_IMAGE_SIZE = 256
 
 
