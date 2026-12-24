@@ -16,8 +16,8 @@ import {
   UserRound,
 } from "lucide-react"
 
-import { HeroBanner } from "@/components/eir/HeroBanner"
-import { PageHeader } from "@/components/eir/PageHeader"
+import { PageHero } from "@/components/eir/PageHero"
+import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -28,11 +28,11 @@ import { listAnalyses, listPatients } from "@/lib/recordsApi"
 type SettingsTab = "account" | "appearance" | "preferences" | "server" | "data"
 
 const TABS: { id: SettingsTab; label: string; icon: typeof UserRound }[] = [
-  { id: "account", label: "Account & Profile", icon: UserRound },
+  { id: "account", label: "Profile", icon: UserRound },
   { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "preferences", label: "Notifications & UI", icon: Bell },
-  { id: "server", label: "Server & Integrations", icon: Server },
-  { id: "data", label: "Local Data & Privacy", icon: Database },
+  { id: "preferences", label: "Notifications", icon: Bell },
+  { id: "server", label: "Server", icon: Server },
+  { id: "data", label: "Data and privacy", icon: Database },
 ]
 
 export default function Settings() {
@@ -58,9 +58,9 @@ export default function Settings() {
   const handleServerSave = async () => {
     setCustomApiUrl(apiInput)
     setTesting(true)
-    await refreshServer()
+    const online = await refreshServer()
     setTesting(false)
-    flash("Inference server endpoint updated and checked.")
+    flash(online ? "Connected to the server." : "Saved, but nothing answered at that address.")
   }
 
   const handleExportLocalData = async () => {
@@ -102,55 +102,23 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header + Hero */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="flex flex-col justify-center xl:col-span-6">
-          <PageHeader
-            title="EIR"
-            accentTitle="Settings"
-            subtitle="Configure your clinician profile, appearance theme, local inference server connection, and data controls."
-          />
-        </div>
-        <div className="xl:col-span-6">
-          <HeroBanner
-            title="Workspace Configuration"
-            description="Tailor your EIR desktop environment with persistent local preferences and transparent server diagnostics."
-            image="/assets/eir/hero-settings.webp"
-            badge="Local-First Configuration"
-            compact
-          />
-        </div>
-      </section>
+      <PageHero
+        title="Workspace"
+        accentTitle="Settings"
+        description="Your profile, how EIR looks, the local server connection and what happens to your data."
+        image="/assets/eir/hero-settings.webp"
+      />
 
       {/* Category Tab Strip */}
-      <nav aria-label="Settings categories" className="flex flex-wrap items-center gap-2">
-        {TABS.map((item) => {
-          const Icon = item.icon
-          const active = tab === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition ${
-                active
-                  ? "eir-nav-active border-transparent"
-                  : "border-border bg-white/85 text-foreground hover:border-primary/40 hover:bg-white dark:bg-[#141A3B]"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {item.label}
-            </button>
-          )
-        })}
-
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedTabs label="Settings sections" value={tab} onChange={setTab} options={TABS} />
         {savedToast && (
-          <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <span className="eir-rise ml-auto inline-flex items-center gap-1.5 rounded-full bg-calm-soft px-3 py-1 text-xs font-semibold text-calm-ink">
             <Check className="h-3.5 w-3.5" />
             {savedToast}
           </span>
         )}
-      </nav>
+      </div>
 
       {/* TAB 1: ACCOUNT & PROFILE */}
       {tab === "account" && (
@@ -169,7 +137,7 @@ export default function Settings() {
                 <Input
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="rounded-xl bg-white dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field"
                 />
               </label>
               <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
@@ -177,7 +145,7 @@ export default function Settings() {
                 <Input
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="rounded-xl bg-white dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field"
                 />
               </label>
               <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
@@ -185,7 +153,7 @@ export default function Settings() {
                 <Input
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="rounded-xl bg-white dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field"
                 />
               </label>
               <label className="space-y-1.5 text-xs font-semibold text-muted-foreground">
@@ -193,7 +161,7 @@ export default function Settings() {
                 <Input
                   value={form.specialty}
                   onChange={(e) => setForm({ ...form, specialty: e.target.value })}
-                  className="rounded-xl bg-white dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field"
                 />
               </label>
               <label className="space-y-1.5 text-xs font-semibold text-muted-foreground sm:col-span-2">
@@ -201,7 +169,7 @@ export default function Settings() {
                 <Input
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  className="rounded-xl bg-white dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field"
                 />
               </label>
             </div>
@@ -217,7 +185,7 @@ export default function Settings() {
               <button
                 type="button"
                 onClick={() => {
-                  resetProfile()
+                  setForm(resetProfile())
                   flash("Reset profile to defaults.")
                 }}
                 className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -241,7 +209,7 @@ export default function Settings() {
                 <Input
                   value={form.organization}
                   onChange={(e) => setForm({ ...form, organization: e.target.value })}
-                  className="rounded-xl bg-white dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field"
                 />
               </label>
               <label className="block space-y-1.5 text-xs font-semibold text-muted-foreground">
@@ -249,7 +217,7 @@ export default function Settings() {
                 <Input
                   value={form.department}
                   onChange={(e) => setForm({ ...form, department: e.target.value })}
-                  className="rounded-xl bg-white dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field"
                 />
               </label>
             </div>
@@ -262,14 +230,14 @@ export default function Settings() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="eir-card p-6 space-y-6 lg:col-span-7">
             <div>
-              <h2 className="font-display text-lg font-bold text-foreground">Theme & Visual System</h2>
+              <h2 className="font-display text-lg font-bold text-foreground">Theme and color</h2>
               <p className="text-xs text-muted-foreground">
-                EIR defaults to bright Ivory Light mode for extended clinical readability, with optional Dark and System themes.
+                The accent recolors buttons, tabs, highlights and charts.
               </p>
             </div>
 
             <div className="space-y-2.5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Color Mode</span>
+              <span className="text-xs font-semibold text-muted-foreground">Mode</span>
               <div className="grid grid-cols-3 gap-3">
                 {[
                   { id: "light" as const, label: "Light", icon: Sun },
@@ -285,8 +253,8 @@ export default function Settings() {
                       onClick={() => updatePrefs({ theme: opt.id })}
                       className={`flex items-center justify-center gap-2 rounded-xl border py-3 text-xs font-semibold transition ${
                         active
-                          ? "border-primary bg-[#EEF0FF] text-primary ring-2 ring-primary/20 dark:bg-[#1E2558] dark:text-white"
-                          : "border-border bg-white/80 text-foreground hover:bg-secondary dark:bg-[#0D132B]"
+                          ? "border-primary bg-tint text-primary ring-2 ring-primary/20 dark:text-white"
+                          : "border-border bg-field text-foreground hover:bg-secondary"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -298,12 +266,12 @@ export default function Settings() {
             </div>
 
             <div className="space-y-2.5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Accent Palette</span>
+              <span className="text-xs font-semibold text-muted-foreground">Accent</span>
               <div className="flex flex-wrap items-center gap-3">
                 {[
-                  { id: "indigo" as const, label: "EIR Indigo", swatch: "#4A4CE0" },
-                  { id: "violet" as const, label: "Luminous Violet", swatch: "#7C5CFF" },
-                  { id: "azure" as const, label: "Electric Azure", swatch: "#2563EB" },
+                  { id: "indigo" as const, label: "Indigo", swatch: "#4A4CE0" },
+                  { id: "violet" as const, label: "Violet", swatch: "#7A35E8" },
+                  { id: "azure" as const, label: "Azure", swatch: "#1F6FE5" },
                 ].map((a) => (
                   <button
                     key={a.id}
@@ -311,8 +279,8 @@ export default function Settings() {
                     onClick={() => updatePrefs({ accent: a.id })}
                     className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                       prefs.accent === a.id
-                        ? "border-primary bg-[#EEF0FF] text-primary dark:bg-[#1E2558] dark:text-white"
-                        : "border-border bg-white text-foreground dark:bg-[#0D132B]"
+                        ? "border-primary bg-tint text-primary dark:text-white"
+                        : "border-border bg-field text-foreground"
                     }`}
                   >
                     <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: a.swatch }} />
@@ -323,10 +291,10 @@ export default function Settings() {
             </div>
 
             <div className="space-y-2.5">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">UI Density</span>
+              <span className="text-xs font-semibold text-muted-foreground">Density</span>
               <div className="grid grid-cols-2 gap-3 max-w-sm">
                 {[
-                  { id: "comfortable" as const, label: "Comfortable (Recommended)" },
+                  { id: "comfortable" as const, label: "Comfortable" },
                   { id: "compact" as const, label: "Compact" },
                 ].map((d) => (
                   <button
@@ -335,8 +303,8 @@ export default function Settings() {
                     onClick={() => updatePrefs({ density: d.id })}
                     className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
                       prefs.density === d.id
-                        ? "border-primary bg-[#EEF0FF] text-primary dark:bg-[#1E2558] dark:text-white"
-                        : "border-border bg-white text-foreground dark:bg-[#0D132B]"
+                        ? "border-primary bg-tint text-primary dark:text-white"
+                        : "border-border bg-field text-foreground"
                     }`}
                   >
                     {d.label}
@@ -349,8 +317,8 @@ export default function Settings() {
           {/* Mini Workspace Preview */}
           <div className="eir-card p-6 flex flex-col justify-between gap-4 lg:col-span-5">
             <div>
-              <h3 className="font-display text-sm font-bold text-foreground">Live Preview</h3>
-              <p className="text-xs text-muted-foreground">Typography: Manrope Display + Inter UI</p>
+              <h3 className="font-display text-sm font-bold text-foreground">Preview</h3>
+              <p className="text-xs text-muted-foreground">Updates as you change the theme</p>
             </div>
             <div className="rounded-2xl border border-border bg-background p-4 space-y-3">
               <div className="flex items-center justify-between">
@@ -364,11 +332,11 @@ export default function Settings() {
                 </div>
                 <div className="h-14 rounded-xl bg-card border border-border p-2">
                   <div className="h-2 w-10 rounded bg-muted-foreground/30" />
-                  <div className="mt-2 h-4 w-8 rounded bg-[#7C5CFF]/75" />
+                  <div className="mt-2 h-4 w-8 rounded bg-brand-to/75" />
                 </div>
                 <div className="h-14 rounded-xl bg-card border border-border p-2">
                   <div className="h-2 w-10 rounded bg-muted-foreground/30" />
-                  <div className="mt-2 h-4 w-8 rounded bg-[#4DA8FF]/75" />
+                  <div className="mt-2 h-4 w-8 rounded bg-calm/75" />
                 </div>
               </div>
               <div className="h-16 rounded-xl bg-[#0B0F24] p-3 flex items-end justify-between">
@@ -457,7 +425,7 @@ export default function Settings() {
                   value={apiInput}
                   onChange={(e) => setApiInput(e.target.value)}
                   placeholder="http://127.0.0.1:5600"
-                  className="rounded-xl bg-white font-mono text-xs dark:bg-[#0D132B]"
+                  className="rounded-xl bg-field font-mono text-xs"
                 />
                 <button
                   type="button"
@@ -555,7 +523,7 @@ export default function Settings() {
               <button
                 type="button"
                 onClick={clearAssistantHistory}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-critical-line bg-critical-soft px-3.5 py-2 text-xs font-semibold text-critical-ink hover:bg-critical-soft"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Clear Chat
@@ -571,7 +539,7 @@ export default function Settings() {
             <p className="text-xs leading-relaxed text-muted-foreground">
               EIR is an open local research prototype. Vision classification, risk scoring, and patient storage run strictly on your local machine; only messages explicitly submitted in EIR Assistant are sent to the configured Groq API endpoint.
             </p>
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/75 p-3.5 text-xs leading-relaxed text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/35 dark:text-amber-200">
+            <div className="rounded-xl border border-attention-line bg-attention-soft p-3.5 text-xs leading-relaxed text-attention-ink">
               EIR is <strong>not HIPAA-certified, FDA-cleared, or CE-marked</strong>. Do not enter identifiable protected health information (PHI) unless deployed under appropriate institutional safeguards.
             </div>
           </div>
