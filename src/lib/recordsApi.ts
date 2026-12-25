@@ -48,6 +48,8 @@ export type NewAnalysis =
 export const listPatients = (query = "") => requestJson<Patient[]>(`/api/patients?q=${encodeURIComponent(query)}`)
 export const getPatient = (id: number) => requestJson<Patient>(`/api/patients/${id}`)
 export const createPatient = (fields: PatientFields) => sendJson<Patient>("/api/patients", "POST", fields)
+export const importPatients = (document: unknown) =>
+  sendJson<{ created: Patient[]; skipped: { name: string; reason: string }[] }>("/api/patients/import", "POST", document)
 export const updatePatient = (id: number, fields: PatientFields) => sendJson<Patient>(`/api/patients/${id}`, "PATCH", fields)
 export const deletePatient = (id: number) => requestJson<void>(`/api/patients/${id}`, { method: "DELETE" })
 

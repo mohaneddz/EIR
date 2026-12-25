@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   Activity,
@@ -15,6 +15,7 @@ import {
   Trash2,
   UserCheck,
   UserRound,
+  Upload,
   Users,
 } from "lucide-react"
 
@@ -33,6 +34,7 @@ import { toolRoutes } from "@/lib/visionApi"
 import {
   ageOf,
   createPatient,
+  importPatients,
   deleteAnalysis,
   deletePatient,
   formatDate,
@@ -360,6 +362,25 @@ export default function Patients() {
   const [creating, setCreating] = useState(searchParams.get("new") === "1")
   const [error, setError] = useState<string | null>(null)
 
+  const fhirInput = useRef<HTMLInputElement>(null)
+  const { notify } = useWorkspaceUi()
+  const [imported, setImported] = useState<string | null>(null)
+
+  const importFhir = async (file: File) => {
+    setImported(null)
+    try {
+      const { created, skipped } = await importPatients(JSON.parse(await file.text()))
+      const added = `Imported ${created.length} patient${created.length === 1 ? "" : "s"}`
+      if (created.length) notify(added)
+      if (skipped.length) {
+        setImported(`${added}. Skipped ${skipped.length}: ${skipped.slice(0, 3).map((s) => `${s.name} (${s.reason})`).join(", ")}.`)
+      }
+      load()
+    } catch (err) {
+      setImported(err instanceof SyntaxError ? "That file is not valid JSON." : errorMessage(err))
+    }
+  }
+
   const load = useCallback(() => {
     listPatients(query)
       .then((list) => {
@@ -421,6 +442,26 @@ export default function Patients() {
                 {patients ? `${filtered.length} of ${patients.length} patient${patients.length === 1 ? "" : "s"}` : "Loading directory..."}
               </p>
             </div>
+            <div className="flex items-center gap-2">
+            <input
+              ref={fhirInput}
+              type="file"
+              accept=".json,application/json,application/fhir+json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) importFhir(file)
+                e.target.value = ""
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fhirInput.current?.click()}
+              className="eir-outline-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+            >
+              <Upload className="h-4 w-4" />
+              Import FHIR
+            </button>
             <button
               type="button"
               onClick={() => setCreating(!creating)}
@@ -429,7 +470,10 @@ export default function Patients() {
               <Plus className="h-4 w-4" />
               {creating ? "Close Form" : "Add Patient"}
             </button>
+            </div>
           </div>
+
+          {imported && <Notice tone="attention">{imported}</Notice>}
 
           {creating && (
             <PatientForm

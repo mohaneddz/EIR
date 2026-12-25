@@ -460,14 +460,15 @@ export default function Settings() {
             <div>
               <h2 className="font-display text-lg font-bold text-foreground">External Clinical Connectors</h2>
               <p className="text-xs text-muted-foreground">
-                Future roadmap capabilities, not active in this local research prototype.
+                File import works today. Live connections are not built.
               </p>
             </div>
             <ul className="space-y-2.5 text-xs">
               {[
-                { name: "EHR / FHIR Sync", desc: "Import patient demographics & encounters" },
-                { name: "PACS / DICOM Bridge", desc: "Pull radiology studies directly from PACS" },
-                { name: "Hardware ECG / EEG Stream", desc: "Connect live bedside physiological monitors" },
+                { name: "FHIR patients", desc: "Import a Patient or Bundle JSON file from Patients", ready: true },
+                { name: "DICOM images", desc: "Open a .dcm file in Imaging", ready: true },
+                { name: "EDF and WFDB recordings", desc: "Open a recording in Signals", ready: true },
+                { name: "Live EHR, PACS or monitor link", desc: "Direct network connections", ready: false },
               ].map((conn) => (
                 <li
                   key={conn.name}
@@ -477,7 +478,7 @@ export default function Settings() {
                     <p className="font-semibold text-foreground">{conn.name}</p>
                     <p className="text-[11px] text-muted-foreground">{conn.desc}</p>
                   </div>
-                  <StatusBadge tone="prototype">Planned</StatusBadge>
+                  <StatusBadge tone={conn.ready ? "info" : "prototype"}>{conn.ready ? "File import" : "Planned"}</StatusBadge>
                 </li>
               ))}
             </ul>
