@@ -89,7 +89,9 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
     setRunError(null)
     setRunning(true)
     try {
-      setPrediction(await request())
+      const result = await request()
+      if (result.preview) setSelection({ ...next, imageUrl: result.preview })
+      setPrediction(result)
     } catch (err) {
       setRunError(err instanceof Error ? err.message : "Prediction failed")
     } finally {
@@ -209,7 +211,7 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
             <input
               ref={fileInput}
               type="file"
-              accept="image/png,image/jpeg,image/bmp,image/webp"
+              accept="image/png,image/jpeg,image/bmp,image/webp,application/dicom,.dcm"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0]
@@ -250,7 +252,7 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                     Drop an image here, or click to browse
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {card.modality}. PNG, JPEG, BMP or WebP, up to 10 MB.
+                    {card.modality}. PNG, JPEG, BMP, WebP or DICOM, up to 30 MB.
                   </p>
                 </div>
               </div>
