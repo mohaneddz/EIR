@@ -1,6 +1,6 @@
 [package]
 name = "eir"
-version = "1.1.0"
+version = "1.2.0"
 description = "EIR: Intelligence for Life, Medical AI Desktop Workspace"
 authors = ["EIR Contributors"]
 edition = "2021"
