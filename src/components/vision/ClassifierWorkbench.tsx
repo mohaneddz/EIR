@@ -9,6 +9,7 @@ import {
   Loader2,
   Printer,
   RotateCcw,
+  Server,
   ShieldAlert,
   Sparkles,
   XCircle,
@@ -17,6 +18,7 @@ import { Link } from "react-router-dom"
 
 import { Notice } from "@/components/eir/Notice"
 import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
+import { ServerSearch } from "@/components/eir/ServerSearch"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import ConfusionMatrix from "@/components/vision/ConfusionMatrix"
 import AnalysisList from "@/components/records/AnalysisList"
@@ -24,6 +26,7 @@ import SaveAnalysis from "@/components/records/SaveAnalysis"
 import { useEir } from "@/context/EirContext"
 import { useWorkspaceUi } from "@/context/WorkspaceUiContext"
 import { errorMessage } from "@/lib/api"
+import { fetchStudyImage, searchStudies, type ServerAccess, type Study } from "@/lib/connectionsApi"
 import { buildImagingReport } from "@/lib/reportExport"
 import { listAnalyses, makeThumbnail, type Analysis } from "@/lib/recordsApi"
 import {
@@ -105,6 +108,20 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
     run({ imageUrl: uploadUrl.current, trueLabel: null, name: file.name }, () => predictFile(modelId, file))
   }
 
+  const [showPacs, setShowPacs] = useState(false)
+
+  const openStudy = async (access: ServerAccess, study: Study) => {
+    setRunError(null)
+    setRunning(true)
+    try {
+      runFile(await fetchStudyImage(access, study))
+      setShowPacs(false)
+    } catch (err) {
+      setRunError(errorMessage(err))
+      setRunning(false)
+    }
+  }
+
   const runSample = (file: string, label: number) =>
     run({ imageUrl: sampleUrl(modelId, file), trueLabel: label, name: file }, () => predictSample(modelId, file))
 
@@ -176,6 +193,14 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                   <ImageUp className="h-3.5 w-3.5" />
                   Upload Image
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPacs(!showPacs)}
+                  className="eir-outline-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                >
+                  <Server className="h-3.5 w-3.5" />
+                  From PACS
+                </button>
                 {selection && (
                   <button
                     type="button"
@@ -219,6 +244,35 @@ export default function ClassifierWorkbench({ modelId, useFor = [], limits = [] 
                 e.target.value = ""
               }}
             />
+
+            {showPacs && (
+              <ServerSearch
+                title="Studies on a DICOMweb server"
+                storageKey="eir_dicom_url"
+                placeholder="DICOMweb URL, such as https://pacs.example.org/dicom-web"
+                search={searchStudies}
+                onClose={() => setShowPacs(false)}
+              >
+                {(studies, access) =>
+                  studies.map((study) => (
+                    <button
+                      key={study.uid}
+                      type="button"
+                      disabled={running}
+                      onClick={() => openStudy(access, study)}
+                      className="block w-full rounded-xl border border-border bg-surface px-3 py-2 text-left hover:border-primary/60 disabled:opacity-60"
+                    >
+                      <span className="block truncate text-xs font-bold text-foreground">{study.patient}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {[study.modalities, study.date, study.description].filter(Boolean).join(" · ")}
+                      </span>
+                    </button>
+                  ))
+                }
+              </ServerSearch>
+            )}
+
+            {runError && !selection && <Notice tone="critical">{runError}</Notice>}
 
             {/* Image Dropzone / Comparison Viewport */}
             {!selection ? (

@@ -11,6 +11,7 @@ import {
   Plus,
   Printer,
   Search,
+  Server,
   Sparkles,
   Trash2,
   UserCheck,
@@ -21,12 +22,14 @@ import {
 
 import { Notice } from "@/components/eir/Notice"
 import { PageHero } from "@/components/eir/PageHero"
+import { ServerSearch } from "@/components/eir/ServerSearch"
 import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import { Input } from "@/components/ui/input"
 import AnalysisList from "@/components/records/AnalysisList"
 import PatientForm from "@/components/records/PatientForm"
 import { errorMessage } from "@/lib/api"
+import { searchFhirPatients } from "@/lib/connectionsApi"
 import { initials } from "@/lib/initials"
 import { buildPatientReport } from "@/lib/reportExport"
 import { riskRoutes } from "@/lib/riskApi"
@@ -366,10 +369,12 @@ export default function Patients() {
   const { notify } = useWorkspaceUi()
   const [imported, setImported] = useState<string | null>(null)
 
-  const importFhir = async (file: File) => {
+  const [showServer, setShowServer] = useState(false)
+
+  const importResource = async (read: () => unknown | Promise<unknown>) => {
     setImported(null)
     try {
-      const { created, skipped } = await importPatients(JSON.parse(await file.text()))
+      const { created, skipped } = await importPatients(await read())
       const added = `Imported ${created.length} patient${created.length === 1 ? "" : "s"}`
       if (created.length) notify(added)
       if (skipped.length) {
@@ -450,7 +455,7 @@ export default function Patients() {
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0]
-                if (file) importFhir(file)
+                if (file) importResource(async () => JSON.parse(await file.text()))
                 e.target.value = ""
               }}
             />
@@ -464,6 +469,14 @@ export default function Patients() {
             </button>
             <button
               type="button"
+              onClick={() => setShowServer(!showServer)}
+              className="eir-outline-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+            >
+              <Server className="h-4 w-4" />
+              FHIR server
+            </button>
+            <button
+              type="button"
               onClick={() => setCreating(!creating)}
               className="eir-gradient-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
             >
@@ -474,6 +487,36 @@ export default function Patients() {
           </div>
 
           {imported && <Notice tone="attention">{imported}</Notice>}
+
+          {showServer && (
+            <ServerSearch
+              title="Patients on a FHIR server"
+              storageKey="eir_fhir_url"
+              placeholder="FHIR base URL, such as https://fhir.example.org/r4"
+              search={searchFhirPatients}
+              onClose={() => setShowServer(false)}
+            >
+              {(results) =>
+                results.map(({ fields, resource }, index) => (
+                  <div key={index} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-foreground">{fields.name || "Unnamed patient"}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {[fields.mrn && `MRN ${fields.mrn}`, fields.birthYear, fields.sex && sexLabel[fields.sex]].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => importResource(() => resource)}
+                      className="eir-outline-btn shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold"
+                    >
+                      Import
+                    </button>
+                  </div>
+                ))
+              }
+            </ServerSearch>
+          )}
 
           {creating && (
             <PatientForm
