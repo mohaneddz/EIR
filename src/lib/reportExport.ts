@@ -11,9 +11,14 @@ function esc(value: string): string {
     .replace(/"/g, "&quot;")
 }
 
-export type PrintableReport = { title: string; html: string }
+export type PrintableReport = {
+  title: string
+  html: string
+  /** Model outputs only, with no name, record number or notes: this is what a draft sends to Groq. */
+  findings: string
+}
 
-function buildReport(title: string, bodyHtml: string, clinicianName: string): PrintableReport {
+function buildReport(title: string, bodyHtml: string, clinicianName: string, findings: string): PrintableReport {
   const generated = new Date().toLocaleString()
   const html = `<!doctype html>
 <html lang="en">
@@ -156,7 +161,12 @@ function buildReport(title: string, bodyHtml: string, clinicianName: string): Pr
   </div>
 </body>
 </html>`
-  return { title, html }
+  return { title, html, findings }
+}
+
+export function withDraft(report: PrintableReport, draft: string): PrintableReport {
+  const section = `<h2>Drafted summary (assistant-written, not reviewed)</h2><p style="white-space:pre-wrap; font-size:13px;">${esc(draft)}</p>`
+  return { ...report, html: report.html.replace('<div class="disclaimer">', () => `${section}<div class="disclaimer">`) }
 }
 
 export function buildImagingReport(params: {
@@ -215,7 +225,13 @@ export function buildImagingReport(params: {
     </table>
   `
 
-  return buildReport(`${card.title} Report`, body, clinicianName)
+  const findings = [
+    `${card.title} on a ${card.modality} image.`,
+    ...ranked.slice(0, 3).map((r) => `${r.name}: ${pct(r.probability)}`),
+    `Held-out test balanced accuracy: ${pct(card.metrics.balancedAccuracy)}.`,
+  ].join("\n")
+
+  return buildReport(`${card.title} Report`, body, clinicianName, findings)
 }
 
 export function buildRiskReport(params: {
@@ -270,7 +286,13 @@ export function buildRiskReport(params: {
     </table>
   `
 
-  return buildReport(`${card.title} Report`, body, clinicianName)
+  const findings = [
+    `${card.title}: ${card.outcome}`,
+    `Estimated probability ${pct(result.probability)}, ${result.aboveThreshold ? "above" : "below"} the ${pct(card.metrics.threshold)} screening threshold.`,
+    ...result.contributions.slice(0, 6).map((c) => `${c.label} = ${c.value}: log-odds ${c.logOdds.toFixed(2)}`),
+  ].join("\n")
+
+  return buildReport(`${card.title} Report`, body, clinicianName, findings)
 }
 
 export function buildPatientReport(params: {
@@ -316,5 +338,9 @@ export function buildPatientReport(params: {
     </table>
   `
 
-  return buildReport(`Patient summary: ${patient.name}`, body, clinicianName)
+  const findings = analyses.length
+    ? analyses.slice(0, 20).map((a) => `${a.title}: ${a.summary}${a.flagged ? " (flagged for review)" : ""}`).join("\n")
+    : ""
+
+  return buildReport(`Patient summary: ${patient.name}`, body, clinicianName, findings)
 }
