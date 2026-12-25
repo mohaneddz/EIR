@@ -65,6 +65,13 @@ export const fetchEcg = (signal?: AbortSignal, params?: EcgParams) =>
 export const fetchEeg = (signal?: AbortSignal, params?: EegParams) =>
   requestJson<EegWindow>(`/api/eeg${toQuery(params)}`, { signal })
 
+export type ChannelKind = "ecg" | "eeg"
+
+export type ChannelMeasurement = {
+  ecg: EcgVitals
+  eeg: EegMetrics["bandRelative"] | null
+}
+
 export type Recording = {
   channels: string[]
   units: string[]
@@ -72,6 +79,8 @@ export type Recording = {
   start: number
   duration: number
   hiddenChannels: number
+  kinds: Record<string, ChannelKind | null>
+  measurements: Record<string, ChannelMeasurement>
   samples: SignalSample[]
 }
 
