@@ -451,7 +451,7 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
 
       {prefs.showResearchNotice && (
         <Notice>
-          <strong>These waveforms are simulated.</strong> They come from a generator on this computer, for trying the workflow. This is not a patient monitor.
+          <strong>The live monitor is simulated.</strong> Its waveforms come from a generator on this computer. Recordings you open are shown as they are. This is not a patient monitor.
         </Notice>
       )}
 
