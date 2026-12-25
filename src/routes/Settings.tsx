@@ -460,14 +460,15 @@ export default function Settings() {
             <div>
               <h2 className="font-display text-lg font-bold text-foreground">External Clinical Connectors</h2>
               <p className="text-xs text-muted-foreground">
-                Future roadmap capabilities, not active in this local research prototype.
+                File import works today. Live connections are not built.
               </p>
             </div>
             <ul className="space-y-2.5 text-xs">
               {[
-                { name: "EHR / FHIR Sync", desc: "Import patient demographics & encounters" },
-                { name: "PACS / DICOM Bridge", desc: "Pull radiology studies directly from PACS" },
-                { name: "Hardware ECG / EEG Stream", desc: "Connect live bedside physiological monitors" },
+                { name: "FHIR patients", desc: "Import a Patient or Bundle JSON file from Patients", ready: true },
+                { name: "DICOM images", desc: "Open a .dcm file in Imaging", ready: true },
+                { name: "EDF and WFDB recordings", desc: "Open a recording in Signals", ready: true },
+                { name: "Live EHR, PACS or monitor link", desc: "Direct network connections", ready: false },
               ].map((conn) => (
                 <li
                   key={conn.name}
@@ -477,7 +478,7 @@ export default function Settings() {
                     <p className="font-semibold text-foreground">{conn.name}</p>
                     <p className="text-[11px] text-muted-foreground">{conn.desc}</p>
                   </div>
-                  <StatusBadge tone="prototype">Planned</StatusBadge>
+                  <StatusBadge tone={conn.ready ? "info" : "prototype"}>{conn.ready ? "File import" : "Planned"}</StatusBadge>
                 </li>
               ))}
             </ul>
@@ -538,7 +539,7 @@ export default function Settings() {
               <h2 className="font-display text-lg font-bold text-foreground">Regulatory & Privacy Notice</h2>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              EIR is an open local research prototype. Vision classification, risk scoring, and patient storage run strictly on your local machine; only messages explicitly submitted in EIR Assistant are sent to the configured Groq API endpoint.
+              EIR is an open local research prototype. Vision classification, risk scoring, and patient storage run strictly on your local machine; only EIR Assistant messages, and results you ask it to draft a report summary from, are sent to the configured Groq API endpoint.
             </p>
             <div className="rounded-xl border border-attention-line bg-attention-soft p-3.5 text-xs leading-relaxed text-attention-ink">
               EIR is <strong>not HIPAA-certified, FDA-cleared, or CE-marked</strong>. Do not enter identifiable protected health information (PHI) unless deployed under appropriate institutional safeguards.

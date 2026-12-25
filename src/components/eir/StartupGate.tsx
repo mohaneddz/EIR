@@ -20,7 +20,7 @@ export function StartupGate({ children }: { children: ReactNode }) {
     if (server.everOnline) return
     setSlow(false)
     setFailure(null)
-    if (isTauri) startServer().catch((reason) => setFailure(String(reason)))
+    if (isTauri) startServer().then(refreshServer, (reason) => setFailure(String(reason)))
     const timer = setTimeout(() => setSlow(true), SLOW_START_MS)
     return () => clearTimeout(timer)
   }, [server.everOnline, attempt])

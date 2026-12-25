@@ -35,6 +35,7 @@ import { listPatients, type Patient } from "@/lib/recordsApi"
 import {
   fetchEcg,
   fetchEeg,
+  readRecording,
   type EcgWindow,
   type EegWindow,
   type SignalSample,
@@ -47,6 +48,8 @@ type UploadedSignal = {
   channels: string[]
   samples: SignalSample[]
   fsEstimate: number | null
+  /** Present for EDF and WFDB, which the server reads one window at a time. */
+  paged?: { files: File[]; start: number; duration: number; units: string[] }
 }
 
 type SignalSnapshot = {
@@ -238,7 +241,27 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
 
   const selectedPatient = patients.find((p) => String(p.id) === selectedPatientId) ?? null
 
-  const handleFileUpload = async (file: File) => {
+  const showWindow = async (files: File[], start: number) => {
+    setUploadError(null)
+    try {
+      const recording = await readRecording(files, start)
+      const header = files.find((f) => /\.(edf|hea)$/i.test(f.name))
+      setUploaded({
+        filename: header?.name ?? files[0].name,
+        channels: recording.channels,
+        samples: recording.samples,
+        fsEstimate: recording.fs,
+        paged: { files, start: recording.start, duration: recording.duration, units: recording.units },
+      })
+      setUploadChannel((current) => (recording.channels.includes(current) ? current : recording.channels[0]))
+    } catch (err) {
+      setUploadError(errorMessage(err))
+    }
+  }
+
+  const handleFiles = async (files: File[]) => {
+    if (files.some((f) => /\.(edf|hea|dat)$/i.test(f.name))) return showWindow(files, 0)
+    const file = files[0]
     setUploadError(null)
     try {
       const text = await file.text()
@@ -333,11 +356,12 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
           <input
             ref={fileRef}
             type="file"
-            accept=".csv,.txt,.ecg,.eeg"
+            multiple
+            accept=".csv,.txt,.ecg,.eeg,.edf,.hea,.dat"
             className="hidden"
             onChange={(e) => {
-              const file = e.target.files?.[0]
-              if (file) handleFileUpload(file)
+              const files = Array.from(e.target.files ?? [])
+              if (files.length) handleFiles(files)
               e.target.value = ""
             }}
           />
@@ -427,7 +451,7 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
 
       {prefs.showResearchNotice && (
         <Notice>
-          <strong>These waveforms are simulated.</strong> They come from a generator on this computer, for trying the workflow. This is not a patient monitor.
+          <strong>The live monitor is simulated.</strong> Its waveforms come from a generator on this computer. Recordings you open are shown as they are. This is not a patient monitor.
         </Notice>
       )}
 
@@ -447,6 +471,30 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               </span>
             </div>
             <div className="flex items-center gap-2">
+              {uploaded.paged && uploaded.paged.duration > 10 && (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => showWindow(uploaded.paged!.files, uploaded.paged!.start - 10)}
+                    disabled={uploaded.paged.start <= 0}
+                    className="eir-outline-btn rounded-lg px-2.5 py-1 font-medium disabled:opacity-45"
+                  >
+                    Previous
+                  </button>
+                  <span className="tabular-nums">
+                    {Math.round(uploaded.paged.start)} to {Math.round(Math.min(uploaded.paged.start + 10, uploaded.paged.duration))} of{" "}
+                    {Math.round(uploaded.paged.duration)} s
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => showWindow(uploaded.paged!.files, uploaded.paged!.start + 10)}
+                    disabled={uploaded.paged.start + 10 >= uploaded.paged.duration}
+                    className="eir-outline-btn rounded-lg px-2.5 py-1 font-medium disabled:opacity-45"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
               <select
                 value={uploadChannel}
                 onChange={(e) => setUploadChannel(e.target.value)}
@@ -466,7 +514,12 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
             </div>
           </div>
           <div className="eir-monitor p-3">
-            <WaveformMonitor samples={uploaded.samples} traces={uploadTraces} height={240} />
+            <WaveformMonitor
+              samples={uploaded.samples}
+              traces={uploadTraces}
+              height={240}
+              unit={uploaded.paged?.units[uploaded.channels.indexOf(uploadChannel)]}
+            />
           </div>
         </section>
       )}

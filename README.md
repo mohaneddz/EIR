@@ -37,13 +37,17 @@
 | --- | --- | --- |
 | <img src="docs/screenshots/models.webp" alt="Table of seven local models with test results" width="260" /> | <img src="docs/screenshots/assistant.webp" alt="Assistant start screen with suggested prompts" width="260" /> | <img src="docs/screenshots/dashboardDark.webp" alt="Dashboard in the dark theme" width="260" /> |
 
+| Opening an EDF recording | A DICOM scan | Printable report |
+| --- | --- | --- |
+| <img src="docs/screenshots/recording.webp" alt="An EDF recording paged ten seconds at a time" width="260" /> | <img src="docs/screenshots/dicom.webp" alt="A DICOM chest X-ray classified with its heatmap" width="260" /> | <img src="docs/screenshots/report.webp" alt="Report preview for a chest X-ray" width="260" /> |
+
 ## Features
 
-- **Imaging:** classifies brain MRI, chest X-ray, breast ultrasound, blood cells and skin lesions, with a heatmap of where the model looked.
+- **Imaging:** classifies brain MRI, chest X-ray, breast ultrasound, blood cells and skin lesions from ordinary images or DICOM files, with a heatmap of where the model looked.
 - **Risk:** scores heart disease and stroke, and shows how much each input raised or lowered the result.
-- **Signals:** draws nine ECG leads and twelve EEG channels, measures heart rate and brainwave bands, and opens CSV or TXT recordings.
-- **Patients:** records, notes and saved results in SQLite, with flagged cases surfaced on the dashboard.
-- **Reports:** printable summaries for a scan, a risk score or a whole patient, saved as PDF from the print dialog.
+- **Signals:** draws nine ECG leads and twelve EEG channels, measures heart rate and brainwave bands, and opens EDF, WFDB, CSV or TXT recordings.
+- **Patients:** records, notes and saved results in SQLite, importable from FHIR files, with flagged cases surfaced on the dashboard.
+- **Reports:** printable summaries for a scan, a risk score or a whole patient, saved as PDF from the print dialog, with an optional Groq-drafted summary.
 - **Assistant:** answers clinical questions through Groq, with a patient's notes and results attached if you link one.
 - **Model registry:** test metrics, confusion matrices, calibration plots and dataset sources for every model.
 - **Everywhere:** `Ctrl+K` search, light and dark themes, three accent colors.
@@ -91,9 +95,10 @@ pnpm package                     # installer that needs no Python
 
 ## Known limitations
 
-- ECG and EEG traces are simulated. Bedside monitors and EDF or WFDB files are not supported.
-- The server always uses port 5600, so it cannot start while another program holds that port.
-- Assistant messages, and any patient details you attach, are sent to Groq. Everything else stays on the computer.
+- The live ECG and EEG monitor is simulated. Bedside monitors are not supported.
+- WFDB import reads formats 16, 212 and 80. DICOM files with JPEG compression are not read.
+- The desktop app moves to a free port when 5600 is taken. The browser version still expects 5600.
+- Assistant messages, any patient details you attach, and results you ask it to draft from are sent to Groq. Everything else stays on the computer.
 - The installer has only been built and run on Windows.
 
-*Planned:* EDF and WFDB import, and FHIR and DICOM connections. See the [roadmap](docs/ROADMAP.md).
+*Planned:* live connections to EHR, PACS and bedside monitors. See the [roadmap](docs/ROADMAP.md).

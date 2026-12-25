@@ -3,7 +3,9 @@ import * as Dialog from "@radix-ui/react-dialog"
 import { Check, Printer, TriangleAlert, X } from "lucide-react"
 
 import { useEir } from "@/context/EirContext"
-import type { PrintableReport } from "@/lib/reportExport"
+import { errorMessage } from "@/lib/api"
+import { withDraft, type PrintableReport } from "@/lib/reportExport"
+import { draftSummary } from "@/lib/signalApi"
 
 type ConfirmRequest = { title: string; description: string; confirmLabel: string }
 type Toast = { id: number; message: string }
@@ -17,9 +19,11 @@ type WorkspaceUi = {
 const WorkspaceUiContext = createContext<WorkspaceUi | null>(null)
 
 export function WorkspaceUiProvider({ children }: { children: ReactNode }) {
-  const { prefs } = useEir()
+  const { prefs, server } = useEir()
   const [request, setRequest] = useState<ConfirmRequest | null>(null)
   const [report, setReport] = useState<PrintableReport | null>(null)
+  const [drafting, setDrafting] = useState(false)
+  const [draftNote, setDraftNote] = useState<string | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const answer = useRef<((accepted: boolean) => void) | null>(null)
   const reportFrame = useRef<HTMLIFrameElement>(null)
@@ -50,7 +54,25 @@ export function WorkspaceUiProvider({ children }: { children: ReactNode }) {
     [prefs.notifyCompleted],
   )
 
-  const value = useMemo(() => ({ confirm, notify, openReport: setReport }), [confirm, notify])
+  const openReport = useCallback((next: PrintableReport) => {
+    setDraftNote(null)
+    setReport(next)
+  }, [])
+
+  const addDraft = async (source: PrintableReport) => {
+    setDrafting(true)
+    setDraftNote(null)
+    try {
+      const draft = await draftSummary(source.findings)
+      // The dialog may have been closed or replaced while the draft was on its way.
+      setReport((current) => (current === source ? { ...withDraft(source, draft), findings: "" } : current))
+    } catch (err) {
+      setDraftNote(errorMessage(err))
+    }
+    setDrafting(false)
+  }
+
+  const value = useMemo(() => ({ confirm, notify, openReport }), [confirm, notify, openReport])
 
   return (
     <WorkspaceUiContext.Provider value={value}>
@@ -97,6 +119,17 @@ export function WorkspaceUiProvider({ children }: { children: ReactNode }) {
             <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
               <Dialog.Title className="truncate font-display text-sm font-bold text-foreground">{report?.title}</Dialog.Title>
               <div className="flex items-center gap-2">
+                {server.chatEnabled && report?.findings && (
+                  <button
+                    type="button"
+                    onClick={() => addDraft(report)}
+                    disabled={drafting}
+                    title="Sends the model results, without name, record number or notes, to Groq"
+                    className="eir-outline-btn rounded-xl px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
+                  >
+                    {drafting ? "Drafting..." : "Draft summary with Groq"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => reportFrame.current?.contentWindow?.print()}
@@ -109,6 +142,7 @@ export function WorkspaceUiProvider({ children }: { children: ReactNode }) {
                 </Dialog.Close>
               </div>
             </div>
+            {draftNote && <p className="px-5 py-2 text-xs text-critical-ink">{draftNote}</p>}
             <iframe ref={reportFrame} title={report?.title} sandbox="allow-same-origin allow-modals" srcDoc={report?.html} className="w-full flex-1 bg-white" />
           </Dialog.Content>
         </Dialog.Portal>

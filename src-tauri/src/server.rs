@@ -3,7 +3,7 @@
 use std::{
     fs::{self, File},
     io::{Read, Write},
-    net::{SocketAddr, TcpStream},
+    net::{SocketAddr, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::Mutex,
@@ -13,11 +13,16 @@ use std::{
 
 use tauri::{AppHandle, Manager};
 
-const PORT: u16 = 5600;
+const DEFAULT_PORT: u16 = 5600;
 const START_TIMEOUT: Duration = Duration::from_secs(40);
 
+struct Running {
+    child: Child,
+    port: u16,
+}
+
 #[derive(Default)]
-pub struct ServerProcess(Mutex<Option<Child>>);
+pub struct ServerProcess(Mutex<Option<Running>>);
 
 #[derive(PartialEq)]
 enum PortState {
@@ -26,13 +31,13 @@ enum PortState {
     OtherProgram,
 }
 
-fn port_state() -> PortState {
-    let address = SocketAddr::from(([127, 0, 0, 1], PORT));
+fn port_state(port: u16) -> PortState {
+    let address = SocketAddr::from(([127, 0, 0, 1], port));
     let Ok(mut stream) = TcpStream::connect_timeout(&address, Duration::from_millis(400)) else {
         return PortState::Free;
     };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let request = format!("GET /api/health HTTP/1.0\r\nHost: 127.0.0.1:{PORT}\r\n\r\n");
+    let request = format!("GET /api/health HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n");
     let mut reply = String::new();
     if stream.write_all(request.as_bytes()).is_ok() {
         let _ = stream.read_to_string(&mut reply);
@@ -93,17 +98,29 @@ fn last_line(path: &Path) -> String {
         .unwrap_or_else(|| "it stopped without an error message".into())
 }
 
-fn launch(app: &AppHandle) -> Result<(), String> {
+/// The usual port when nothing else holds it, otherwise any free one.
+fn free_port() -> Result<u16, String> {
+    TcpListener::bind(("127.0.0.1", DEFAULT_PORT))
+        .or_else(|_| TcpListener::bind(("127.0.0.1", 0)))
+        .and_then(|listener| listener.local_addr())
+        .map(|address| address.port())
+        .map_err(|error| error.to_string())
+}
+
+fn launch(app: &AppHandle) -> Result<u16, String> {
     let state = app.state::<ServerProcess>();
     let mut running = state.0.lock().map_err(|error| error.to_string())?;
 
-    match port_state() {
-        PortState::Eir => return Ok(()),
-        PortState::OtherProgram => {
-            return Err(format!("Another program is already using port {PORT}. Close it, then try again."))
+    if let Some(server) = running.as_mut() {
+        if matches!(server.child.try_wait(), Ok(None)) {
+            return Ok(server.port);
         }
-        PortState::Free => {}
     }
+    let port = match port_state(DEFAULT_PORT) {
+        PortState::Eir => return Ok(DEFAULT_PORT),
+        PortState::Free => DEFAULT_PORT,
+        PortState::OtherProgram => free_port()?,
+    };
 
     let log_dir = app.path().app_log_dir().map_err(|error| error.to_string())?;
     fs::create_dir_all(&log_dir).map_err(|error| error.to_string())?;
@@ -112,15 +129,16 @@ fn launch(app: &AppHandle) -> Result<(), String> {
     let mut failure = "No Python installation was found to run it.".to_string();
     for mut command in launch_commands(app) {
         let log = File::create(&log_path).map_err(|error| error.to_string())?;
+        command.env("EIR_PORT", port.to_string());
         command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
         hide_console(&mut command);
         let Ok(mut child) = command.spawn() else { continue };
 
         let started = Instant::now();
         loop {
-            if port_state() == PortState::Eir {
-                *running = Some(child);
-                return Ok(());
+            if port_state(port) == PortState::Eir {
+                *running = Some(Running { child, port });
+                return Ok(port);
             }
             if let Ok(Some(_)) = child.try_wait() {
                 failure = format!("The server could not start: {}", last_line(&log_path));
@@ -138,7 +156,7 @@ fn launch(app: &AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn start_server(app: AppHandle) -> Result<(), String> {
+pub async fn start_server(app: AppHandle) -> Result<u16, String> {
     tauri::async_runtime::spawn_blocking(move || launch(&app))
         .await
         .map_err(|error| error.to_string())?
@@ -146,9 +164,9 @@ pub async fn start_server(app: AppHandle) -> Result<(), String> {
 
 pub fn stop(app: &AppHandle) {
     if let Ok(mut running) = app.state::<ServerProcess>().0.lock() {
-        if let Some(mut child) = running.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+        if let Some(mut server) = running.take() {
+            let _ = server.child.kill();
+            let _ = server.child.wait();
         }
     }
 }

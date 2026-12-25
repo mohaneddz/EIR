@@ -65,6 +65,27 @@ export const fetchEcg = (signal?: AbortSignal, params?: EcgParams) =>
 export const fetchEeg = (signal?: AbortSignal, params?: EegParams) =>
   requestJson<EegWindow>(`/api/eeg${toQuery(params)}`, { signal })
 
+export type Recording = {
+  channels: string[]
+  units: string[]
+  fs: number
+  start: number
+  duration: number
+  hiddenChannels: number
+  samples: SignalSample[]
+}
+
+/** One ten-second window of an EDF or WFDB recording. */
+export function readRecording(files: File[], start: number) {
+  const form = new FormData()
+  files.forEach((file) => form.append("files", file))
+  form.append("start", String(start))
+  return requestJson<Recording>("/api/signals/read", { method: "POST", body: form })
+}
+
+export const draftSummary = async (findings: string) =>
+  (await sendJson<{ draft: string }>("/api/reports/draft", "POST", { findings })).draft
+
 export const fetchHealth = () => requestJson<{ status: string; chat: boolean; settingsFile: string }>("/api/health")
 
 export const sendChat = async (messages: ChatTurn[], addedFeatures: string[]) =>

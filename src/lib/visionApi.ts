@@ -42,6 +42,8 @@ export type Prediction = {
   predicted: number
   probabilities: { name: string; probability: number }[]
   heatmap: string
+  /** Set for DICOM uploads, which the webview cannot display itself. */
+  preview?: string
 }
 
 export const fetchModels = () => requestJson<ModelCard[]>("/api/models")
