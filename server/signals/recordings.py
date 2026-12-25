@@ -6,6 +6,8 @@ from pathlib import PurePath
 
 import numpy as np
 
+from signals.measure import channel_kind, measure
+
 WINDOW_SECONDS = 10
 MAX_CHANNELS = 32
 
@@ -183,7 +185,12 @@ def window(recording, start=0.0, seconds=WINDOW_SECONDS):
         "fs": round(fs, 3),
         "start": round(start, 3),
         "duration": round(recording.duration, 3),
-        "hiddenChannels": max(len(recording.names) - MAX_CHANNELS, 0),
+        "kinds": {name: channel_kind(name) for name in names},
+        "measurements": {
+            name: measure(signal[int(round(start * rate)):int(round(end * rate))], rate)
+            for name, signal, rate in zip(names, recording.signals, recording.fs)
+        },
+        "hiddenChannels":max(len(recording.names) - MAX_CHANNELS, 0),
         "samples": [
             {"time": round(float(t), 4), **{name: column[i] for name, column in zip(names, columns)}}
             for i, t in enumerate(times)
