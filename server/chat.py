@@ -16,6 +16,13 @@ SYSTEM_PROMPT = (
 )
 
 
+DRAFT_PROMPT = (
+    "You draft the summary paragraph of a research report from the model outputs given. "
+    "Write at most 130 words of plain prose: what the models reported, how confident they were, and what a clinician "
+    "should verify. Do not diagnose, do not invent findings or patient details, and do not use headings or lists."
+)
+
+
 class ChatUnavailable(RuntimeError):
     pass
 
@@ -49,15 +56,12 @@ def post_json(url, payload, api_key):
         return json.load(response)
 
 
-def complete(history, added_features):
+def send(messages):
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise ChatUnavailable("GROQ_API_KEY is not set on the server")
 
-    payload = {
-        "model": os.environ.get("GROQ_MODEL", DEFAULT_MODEL),
-        "messages": build_messages(history, added_features),
-    }
+    payload = {"model": os.environ.get("GROQ_MODEL", DEFAULT_MODEL), "messages": messages}
     try:
         body = post_json(GROQ_URL, payload, api_key)
     except urllib.error.HTTPError as error:
@@ -66,3 +70,11 @@ def complete(history, added_features):
         raise ChatUnavailable("Could not reach Groq") from error
 
     return body["choices"][0]["message"]["content"]
+
+
+def complete(history, added_features):
+    return send(build_messages(history, added_features))
+
+
+def draft_summary(findings):
+    return send([{"role": "system", "content": DRAFT_PROMPT}, {"role": "user", "content": findings}])

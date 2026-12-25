@@ -2,6 +2,7 @@
 
 from flask import Blueprint, jsonify, request
 
+import fhir
 import risk
 import store
 from vision import get_model
@@ -57,6 +58,22 @@ def list_patients():
 @records.post("/patients")
 def create_patient():
     return jsonify(store.create_patient(request.get_json(silent=True))), 201
+
+
+@records.post("/patients/import")
+def import_patients():
+    try:
+        resources = fhir.patient_resources(request.get_json(silent=True))
+    except fhir.BadFhir as error:
+        raise store.Invalid(str(error))
+    created, skipped = [], []
+    for resource in resources[:500]:
+        fields = fhir.patient_fields(resource)
+        try:
+            created.append(store.create_patient(fields))
+        except store.Invalid as error:
+            skipped.append({"name": fields["name"] or "Unnamed patient", "reason": str(error)})
+    return jsonify({"created": created, "skipped": skipped}), 201
 
 
 @records.get("/patients/<int:patient_id>")

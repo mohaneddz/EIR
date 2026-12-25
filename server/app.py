@@ -1,3 +1,4 @@
+import io
 import os
 from pathlib import Path
 
@@ -10,14 +11,17 @@ ENV_FILE = Path(os.environ["EIR_HOME"]) / ".env" if os.environ.get("EIR_HOME") e
 load_dotenv(ENV_FILE)
 
 import risk
-from chat import ChatUnavailable, chat_enabled, complete
+from chat import ChatUnavailable, chat_enabled, complete, draft_summary
+from dicom import BadDicom, is_dicom, to_image
 from records import records
 from signals.ecg import LEAD_NAMES, ecg_vitals, generate_ecg
 from signals.eeg import CHANNEL_NAMES, eeg_metrics, generate_eeg
-from vision import REGISTRY, UnknownModel, get_model, sample_path
+from signals.recordings import BadRecording, read_recording, window
+from vision import REGISTRY, UnknownModel, get_model, sample_path, to_data_url
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
+MAX_IMAGE_BYTES = 30 * 1024 * 1024
 app.register_blueprint(records)
 
 # Vite dev server, plus the origins the Tauri webview uses on each platform.
@@ -44,6 +48,8 @@ class BadParam(ValueError):
     pass
 
 
+@app.errorhandler(BadDicom)
+@app.errorhandler(BadRecording)
 @app.errorhandler(BadParam)
 def bad_param(error):
     return jsonify({"error": str(error)}), 400
@@ -66,7 +72,7 @@ def invalid_inputs(error):
 
 @app.errorhandler(413)
 def too_large(_error):
-    return jsonify({"error": "image must be under 10 MB"}), 413
+    return jsonify({"error": "the upload must be under 100 MB"}), 413
 
 
 def number_param(name, default, low, high):
@@ -155,6 +161,31 @@ def chat_history(body):
     return history
 
 
+@app.post("/api/signals/read")
+def read_signals():
+    uploads = request.files.getlist("files")
+    if not uploads:
+        raise BadParam("send the recording in the files field")
+    try:
+        start = float(request.form.get("start", 0))
+    except ValueError:
+        raise BadParam("start must be a number")
+    recording = read_recording([(upload.filename or "", upload.read()) for upload in uploads])
+    return jsonify(window(recording, start))
+
+
+@app.post("/api/reports/draft")
+def report_draft():
+    body = request.get_json(silent=True) or {}
+    text = body.get("findings")
+    if not isinstance(text, str) or not text.strip() or len(text) > 6000:
+        raise BadParam("findings must be text of up to 6000 characters")
+    try:
+        return jsonify({"draft": draft_summary(text)})
+    except ChatUnavailable as error:
+        return jsonify({"error": str(error)}), 503
+
+
 @app.post("/api/chat")
 def chat():
     body = request.get_json(silent=True)
@@ -196,8 +227,16 @@ def predict(model_id):
         if not isinstance(body.get("sample"), str):
             raise BadParam("send an image file field, or JSON with a sample file name")
         source = sample_path(model_id, body["sample"])
+    data = source.read(MAX_IMAGE_BYTES + 1) if upload is not None else source.read_bytes()
+    if len(data) > MAX_IMAGE_BYTES:
+        raise BadParam("the image must be under 30 MB")
     try:
-        with Image.open(source) as image:
+        if is_dicom(data):
+            image = to_image(data)
+            preview = image.convert("RGB")
+            preview.thumbnail((512, 512))
+            return jsonify({**model.predict(image), "preview": to_data_url(preview)})
+        with Image.open(io.BytesIO(data)) as image:
             image.load()
             return jsonify(model.predict(image))
     except UnidentifiedImageError:
