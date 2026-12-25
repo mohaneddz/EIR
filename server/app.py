@@ -12,6 +12,7 @@ load_dotenv(ENV_FILE)
 
 import risk
 from chat import ChatUnavailable, chat_enabled, complete, draft_summary
+from connect import connect
 from dicom import BadDicom, is_dicom, to_image
 from records import records
 from signals.ecg import LEAD_NAMES, ecg_vitals, generate_ecg
@@ -23,6 +24,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
 MAX_IMAGE_BYTES = 30 * 1024 * 1024
 app.register_blueprint(records)
+app.register_blueprint(connect)
 
 # Vite dev server, plus the origins the Tauri webview uses on each platform.
 ALLOWED_ORIGINS = {
