@@ -539,7 +539,7 @@ export default function Settings() {
               <h2 className="font-display text-lg font-bold text-foreground">Regulatory & Privacy Notice</h2>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              EIR is an open local research prototype. Vision classification, risk scoring, and patient storage run strictly on your local machine; only messages explicitly submitted in EIR Assistant are sent to the configured Groq API endpoint.
+              EIR is an open local research prototype. Vision classification, risk scoring, and patient storage run strictly on your local machine; only EIR Assistant messages, and results you ask it to draft a report summary from, are sent to the configured Groq API endpoint.
             </p>
             <div className="rounded-xl border border-attention-line bg-attention-soft p-3.5 text-xs leading-relaxed text-attention-ink">
               EIR is <strong>not HIPAA-certified, FDA-cleared, or CE-marked</strong>. Do not enter identifiable protected health information (PHI) unless deployed under appropriate institutional safeguards.

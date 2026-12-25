@@ -255,7 +255,7 @@ export default function Chat() {
               <EirLogo size={28} showWordmark={false} />
               <div>
                 <h1 className="font-display text-base font-extrabold leading-tight text-foreground">EIR Assistant</h1>
-                <p className="text-[11.5px] text-muted-foreground">Messages go to Groq. Everything else stays on this computer.</p>
+                <p className="text-[11.5px] text-muted-foreground">Messages you send here go to Groq.</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
