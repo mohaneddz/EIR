@@ -28,6 +28,8 @@ import { PageHero } from "@/components/eir/PageHero"
 import { SegmentedTabs } from "@/components/eir/SegmentedTabs"
 import { StatusBadge } from "@/components/eir/StatusBadge"
 import { WaveformMonitor, type Trace } from "@/components/eir/WaveformMonitor"
+import { MonitorFeed } from "@/components/signals/MonitorFeed"
+import { RecordingMeasurements } from "@/components/signals/RecordingMeasurements"
 import { useEir } from "@/context/EirContext"
 import { errorMessage } from "@/lib/api"
 import { chartTooltip } from "@/lib/chartTooltip"
@@ -38,6 +40,7 @@ import {
   readRecording,
   type EcgWindow,
   type EegWindow,
+  type Recording,
   type SignalSample,
 } from "@/lib/signalApi"
 
@@ -49,7 +52,7 @@ type UploadedSignal = {
   samples: SignalSample[]
   fsEstimate: number | null
   /** Present for EDF and WFDB, which the server reads one window at a time. */
-  paged?: { files: File[]; start: number; duration: number; units: string[] }
+  paged?: { files: File[]; start: number; duration: number; units: string[] } & Pick<Recording, "kinds" | "measurements">
 }
 
 type SignalSnapshot = {
@@ -251,7 +254,14 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
         channels: recording.channels,
         samples: recording.samples,
         fsEstimate: recording.fs,
-        paged: { files, start: recording.start, duration: recording.duration, units: recording.units },
+        paged: {
+          files,
+          start: recording.start,
+          duration: recording.duration,
+          units: recording.units,
+          kinds: recording.kinds,
+          measurements: recording.measurements,
+        },
       })
       setUploadChannel((current) => (recording.channels.includes(current) ? current : recording.channels[0]))
     } catch (err) {
@@ -521,6 +531,13 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
               unit={uploaded.paged?.units[uploaded.channels.indexOf(uploadChannel)]}
             />
           </div>
+          {uploaded.paged?.measurements[uploadChannel] && (
+            <RecordingMeasurements
+              channel={uploadChannel}
+              kind={uploaded.paged.kinds[uploadChannel]}
+              measurement={uploaded.paged.measurements[uploadChannel]}
+            />
+          )}
         </section>
       )}
 
@@ -745,6 +762,8 @@ export default function Signals({ initialMode = "both" }: { initialMode?: ViewMo
           </div>
         )}
       </section>
+
+      <MonitorFeed />
 
       {/* Session snapshots Strip */}
       <section className="eir-card p-5 space-y-3">

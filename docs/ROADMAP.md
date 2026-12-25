@@ -21,9 +21,12 @@ EIR started as a six-hour hackathon prototype. Every page now runs on real local
 8. **Recorded signals:** EDF and WFDB import for real ECG and EEG files.
 9. **Clinical files:** FHIR patient import and DICOM image import.
 10. **Drafted reports:** optional assistant-written text inside a printable report.
+11. **Live connections:** FHIR servers, DICOMweb PACS and an HL7 v2 monitor feed.
+12. **Measurements on recordings:** heart rate and band power for imported files.
+13. **Other systems:** installers for macOS and Linux, built and started in CI.
 
 ## Next
 
-11. **Live connections:** pull patients and studies from a FHIR server or PACS.
-12. **Measurements on recordings:** heart rate and band power for imported files.
-13. **Other systems:** build and test installers for macOS and Linux.
+14. **Clinical validation:** check recording measurements against annotated datasets such as MIT-BIH.
+15. **SMART on FHIR:** sign in to hospital systems instead of pasting a token.
+16. **Signed installers:** code signing for Windows and notarisation for macOS.

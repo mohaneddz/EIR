@@ -36,14 +36,21 @@ export const serverDownMessage =
 export const errorMessage = (err: unknown) =>
   err instanceof TypeError ? serverDownMessage : err instanceof Error ? err.message : String(err)
 
-export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+async function request(path: string, init?: RequestInit) {
   const response = await fetch(`${getApiUrl()}${path}`, init)
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     throw new Error(body?.error ?? `Server returned ${response.status}`)
   }
+  return response
+}
+
+export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await request(path, init)
   return response.status === 204 ? (undefined as T) : response.json()
 }
+
+export const requestBlob = async (path: string, init?: RequestInit) => (await request(path, init)).blob()
 
 export const sendJson = <T>(path: string, method: string, body: unknown, signal?: AbortSignal) =>
   requestJson<T>(path, {
