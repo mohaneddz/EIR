@@ -18,8 +18,12 @@ EIR started as a six-hour hackathon prototype. Every page now runs on real local
 6. **One-click desktop app:** the app starts and stops its own server, and the Windows installer needs no Python.
 7. **Palette and layout pass:** one hero per page, a full-resolution signal monitor, and status colors kept to violet, azure and orchid.
 
+8. **Recorded signals:** EDF and WFDB import for real ECG and EEG files.
+9. **Clinical files:** FHIR patient import and DICOM image import.
+10. **Drafted reports:** optional assistant-written text inside a printable report.
+
 ## Next
 
-8. **Recorded signals:** EDF and WFDB import for real ECG and EEG files.
-9. **Clinical connections:** FHIR patient import and DICOM image import.
-10. **Drafted reports:** optional assistant-written text inside a printable report.
+11. **Live connections:** pull patients and studies from a FHIR server or PACS.
+12. **Measurements on recordings:** heart rate and band power for imported files.
+13. **Other systems:** build and test installers for macOS and Linux.
