@@ -1,5 +1,11 @@
 const DEFAULT_API_URL = import.meta.env.VITE_EIR_API_URL ?? "http://127.0.0.1:5600"
 
+let serverUrl = DEFAULT_API_URL
+
+export function setDesktopPort(port: number) {
+  serverUrl = `http://127.0.0.1:${port}`
+}
+
 export function getApiUrl(): string {
   try {
     const custom = localStorage.getItem("eir_api_url")?.trim()
@@ -7,13 +13,13 @@ export function getApiUrl(): string {
   } catch {
     // ignore storage access errors
   }
-  return DEFAULT_API_URL
+  return serverUrl
 }
 
 export function setCustomApiUrl(url: string) {
   try {
     const trimmed = url.trim().replace(/\/+$/, "")
-    if (!trimmed || trimmed === DEFAULT_API_URL) {
+    if (!trimmed || trimmed === serverUrl) {
       localStorage.removeItem("eir_api_url")
     } else {
       localStorage.setItem("eir_api_url", trimmed)
@@ -22,8 +28,6 @@ export function setCustomApiUrl(url: string) {
     // ignore
   }
 }
-
-export const apiUrl = DEFAULT_API_URL
 
 export const serverDownMessage =
   "The EIR local inference server is not reachable. Start it with `python server/app.py`."

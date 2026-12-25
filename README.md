@@ -92,7 +92,7 @@ pnpm package                     # installer that needs no Python
 ## Known limitations
 
 - ECG and EEG traces are simulated. Bedside monitors and EDF or WFDB files are not supported.
-- The server always uses port 5600, so it cannot start while another program holds that port.
+- The desktop app moves to a free port when 5600 is taken. The browser version still expects 5600.
 - Assistant messages, and any patient details you attach, are sent to Groq. Everything else stays on the computer.
 - The installer has only been built and run on Windows.
 

@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { openUrl } from "@tauri-apps/plugin-opener"
+import { setDesktopPort } from "@/lib/api"
 
 export const isTauri = "__TAURI_INTERNALS__" in window
 
@@ -13,4 +14,8 @@ export function openExternal(event: MouseEvent) {
   openUrl(link.href)
 }
 
-export const startServer = () => invoke<void>("start_server")
+/** Starts the bundled server and points the API client at the port it took. */
+export async function startServer() {
+  const port = await invoke<number>("start_server")
+  setDesktopPort(port)
+}
